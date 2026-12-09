@@ -224,6 +224,11 @@
     .modal-body .keys { display: flex; flex-wrap: wrap; gap: 8px; }
     .modal-body .keys span { background: var(--bg); border: 1px solid rgba(15,27,45,0.1); border-radius: 10px; padding: 5px 10px; font-size: 0.85rem; font-weight: 600; }
     .modal-body .btn { margin-top: 24px; }
+    .modal-body .warn { background: #fdeceb; color: #a3271b; font-weight: 700; font-size: 0.85rem; padding: 8px 14px; border-radius: 12px; margin-bottom: 14px; }
+    .gallery { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 4px 2px 10px; }
+    .gallery button { flex: 0 0 150px; aspect-ratio: 16 / 9; padding: 0; border: 3px solid transparent; border-radius: 10px; overflow: hidden; cursor: pointer; background: var(--navy); scroll-snap-align: start; }
+    .gallery button.on { border-color: var(--cyan); }
+    .gallery img { width: 100%; height: 100%; object-fit: cover; }
 
     /* ---------- O NÁS ---------- */
     .about-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px; }
@@ -440,6 +445,34 @@
        ========================================================= */
     const HRY = [
       {
+        nazov: "Dobrú chuť",
+        popis: "Psychologický horor z prvej osoby. Gašpo je v ústave a jedlo tu chutí nejako divne.",
+        odkaz: "hry/dobru-chut/",
+        obrazok: "hry/dobru-chut/nahlad.jpg",
+        kategoria: "Horor",
+        autor: "Kmeť",
+        upozornenie: "15+ · nechutné a znepokojivé motívy · hraj so slúchadlami a potme",
+        dlhyPopis: "Gašpo sa preberie v bielej izbe psychiatrického ústavu a nepamätá si, ako sa tam dostal. Obed je o dvanástej a musí zjesť všetko. Polievka ale vonia príliš silno klinčekmi, nočník pod posteľou je každé ráno záhadne čistý a muž za dverami č. 7 šepká, aby nejedol. Pomalý, krátky horor o tom, čo všetko si človek nechá dať do úst.",
+        vlastnosti: [
+          "Chodenie po tmavých chodbách ústavu z prvej osoby",
+          "Príbeh, ktorým sa preklikávaš – nie vždy je jasné, kto hovorí",
+          "Gašpo postupne stráca rozum a s ním aj obraz a zvuk",
+          "Šepoty, kroky za tebou a niečo na konci chodby",
+          "Krátka hra na 10–15 minút so zlým koncom"
+        ],
+        ovladanie: ["WASD – chôdza", "Myš / šípky – otáčanie", "E – interakcia", "Klik / medzera – ďalej"],
+        galeria: [
+          "hry/dobru-chut/foto/00-titulka.jpg",
+          "hry/dobru-chut/foto/01-chodba.jpg",
+          "hry/dobru-chut/foto/02-vychod.jpg",
+          "hry/dobru-chut/foto/04-polievka.jpg",
+          "hry/dobru-chut/foto/05-dvere-7.jpg",
+          "hry/dobru-chut/foto/03-zlozka.jpg",
+          "hry/dobru-chut/foto/06-noc.jpg",
+          "hry/dobru-chut/foto/07-sialenstvo.jpg"
+        ]
+      },
+      {
         nazov: "One Night At Peter",
         popis: "Horor v temnom lese. Pozbieraj 8 papekov na oheň skôr, než ťa nájde Peter.",
         odkaz: "hry/one-night-at-peter/",
@@ -587,7 +620,8 @@
     function otvorOkno(i) {
       const h = HRY[i];
       document.getElementById("modalMedia").innerHTML =
-        (h.video ? `<video src="${esc(h.video)}" autoplay muted loop playsinline${h.obrazok ? ` poster="${esc(h.obrazok)}"` : ""}></video>`
+        (h.galeria ? `<img id="modalImg" src="${esc(h.galeria[0])}" alt="${esc(h.nazov)}">`
+          : h.video ? `<video src="${esc(h.video)}" autoplay muted loop playsinline${h.obrazok ? ` poster="${esc(h.obrazok)}"` : ""}></video>`
           : h.obrazok ? `<img src="${esc(h.obrazok)}" alt="${esc(h.nazov)}">`
           : `<div class="placeholder">${esc(h.nazov.charAt(0))}</div>`) +
         `<button class="modal-close" id="modalClose" aria-label="Zavrieť">×</button>`;
@@ -595,7 +629,10 @@
       document.getElementById("modalBody").innerHTML = `
         <span class="tag">${esc(h.kategoria)}</span>
         <h3 id="modalTitle">${esc(h.nazov)}</h3>
+        ${h.upozornenie ? `<div class="warn">⚠ ${esc(h.upozornenie)}</div>` : ""}
         <p class="long">${esc(h.dlhyPopis || h.popis)}</p>
+        ${h.galeria ? `<h4>Ukážky z hry</h4><div class="gallery">${h.galeria.map((g, k) =>
+          `<button type="button" class="${k === 0 ? "on" : ""}" data-foto="${esc(g)}" aria-label="Ukážka ${k + 1}"><img src="${esc(g)}" alt="" loading="lazy"></button>`).join("")}</div>` : ""}
         ${h.vlastnosti ? `<h4>Čo ťa čaká</h4><ul>${h.vlastnosti.map(v => `<li>${esc(v)}</li>`).join("")}</ul>` : ""}
         ${h.ovladanie ? `<h4>Ovládanie</h4><div class="keys">${h.ovladanie.map(k => `<span>${esc(k)}</span>`).join("")}</div>` : ""}
         <a class="btn btn-primary" href="${esc(h.odkaz)}">
@@ -614,7 +651,15 @@
       const b = e.target.closest(".info-btn"); if (!b) return;
       e.preventDefault(); otvorOkno(+b.dataset.info);
     });
-    modal.addEventListener("click", e => { if (e.target === modal || e.target.closest("#modalClose")) zavriOkno(); });
+    modal.addEventListener("click", e => {
+      if (e.target === modal || e.target.closest("#modalClose")) { zavriOkno(); return; }
+      const f = e.target.closest("[data-foto]");
+      if (f) {
+        document.getElementById("modalImg").src = f.dataset.foto;
+        modal.querySelectorAll("[data-foto]").forEach(b => b.classList.toggle("on", b === f));
+        modal.querySelector(".modal-box").scrollTo({ top: 0, behavior: "smooth" });
+      }
+    });
     document.addEventListener("keydown", e => { if (e.key === "Escape" && modal.classList.contains("open")) zavriOkno(); });
 
     document.getElementById("team").innerHTML = TIM.map((t, i) => `
