@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>One Night At Peter</title>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: 'Courier New', monospace; background: #000; }
+        
+        /* Title Screen */
+        #title-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            background: radial-gradient(circle, #1a0000 0%, #000 100%); 
+            color: #fff; z-index: 10000; overflow-y: auto;
+        }
+
+        .menu-container {
+            display: flex; flex-direction: row; align-items: center; 
+            justify-content: center; gap: 40px; padding: 20px;
+        }
+
+        .info-box {
+            background: rgba(40, 0, 0, 0.8); border: 2px solid #f00;
+            padding: 20px; max-width: 450px; text-align: left; font-size: 0.95em;
+            line-height: 1.5; box-shadow: 0 0 20px #f00;
+        }
+
+        .glitch {
+            font-size: 4.5em; font-weight: bold; text-transform: uppercase;
+            animation: glitch 1.5s infinite; color: #fff; text-align: center;
+            margin-bottom: 20px;
+        }
+
+        @keyframes glitch {
+            0% { text-shadow: 2px 0 #f00, -2px 0 #0f0; }
+            50% { text-shadow: -3px 0 #f00, 3px 0 #0f0; transform: scale(1.02); }
+            100% { text-shadow: 2px 0 #f00, -2px 0 #0f0; }
+        }
+
+        #start-btn {
+            background: #800; border: 2px solid #fff; color: #fff; font-size: 2.5em;
+            font-family: 'Courier New', monospace; cursor: pointer;
+            margin-top: 30px; padding: 10px 50px; transition: 0.3s;
+        }
+        #start-btn:hover { background: #f00; box-shadow: 0 0 40px #f00; transform: scale(1.1); }
+
+        #menu-peter { width: 380px; filter: contrast(1.3) brightness(0.6) drop-shadow(0 0 15px red); }
+
+        #arrow-container {
+            position: absolute; top: 40px; right: 40px; 
+            display: none; z-index: 100; text-align: center;
+        }
+        #arrow { 
+            font-size: 7em; color: #ff0; text-shadow: 0 0 25px #f80;
+            display: inline-block; font-weight: bold; line-height: 1;
+        }
+        #arrow-text { color: #ff0; font-weight: bold; font-size: 1.3em; display: block; margin-top: -10px; }
+
+        /* NOVÉ UI */
+        #ui-container {
+            position: absolute; top: 20px; left: 20px; z-index: 100; text-shadow: 2px 2px #000; font-weight: bold;
+        }
+        #ui-papeky { color: #0f0; font-size: 1.6em; margin-bottom: 10px; }
+        #ui-stamina { color: #0ff; font-size: 1.2em; margin-bottom: 5px; transition: color 0.3s; }
+        #ui-battery { color: #ff0; font-size: 1.2em; margin-bottom: 5px; }
+        #ui-hiding { color: #aaa; font-size: 1.2em; display: none; font-style: italic; }
+        #ui-paranoia { color: #800; font-size: 1.2em; display: none; font-style: italic; margin-top: 5px; animation: glitch 2s infinite; }
+
+        /* CUTSCÉNA UI */
+        #cutscene {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.65); color: #a00; z-index: 9000;
+            display: none; flex-direction: column; justify-content: center; align-items: center;
+            font-size: 2.5em; text-align: center; padding: 20px; box-sizing: border-box;
+            text-shadow: 0 0 10px red; pointer-events: none;
+        }
+        .fade-text { animation: fadeInOut 4s ease-in-out forwards; opacity: 0; }
+        @keyframes fadeInOut { 0% { opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; } }
+        @keyframes fadeOutBg { from { opacity: 1; background: rgba(0,0,0,0.65); } to { opacity: 0; background: rgba(0,0,0,0); display: none; } }
+
+        /* NOVÉ EFEKTY */
+        #static-noise {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 90;
+            background: url('https://media.tenor.com/J3x2kUf4eSEAAAAM/static-tv-static.gif');
+            opacity: 0; pointer-events: none; mix-blend-mode: overlay;
+        }
+        
+        #note-ui {
+            position: absolute; bottom: 50px; left: 50%; transform: translateX(-50%);
+            background: rgba(0,0,0,0.85); color: #fff; border: 1px solid #aaa; padding: 20px;
+            font-size: 1.2em; text-align: center; max-width: 600px; display: none; z-index: 100;
+        }
+
+        #death-screen, #jumpscare {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: none; justify-content: center; align-items: center; z-index: 5000;
+        }
+        #death-screen { background: black; color: red; flex-direction: column; font-size: 3em; }
+        #jumpscare { background: #100; }
+        #jumpscare img { height: 100vh; transform: scale(1.6); }
+        /* Inventár a Denník */
+    #inventory-ui {
+        position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+        width: 80%; height: 70%; background: rgba(20, 5, 5, 0.95); border: 3px solid #800;
+        color: #ddd; display: none; z-index: 10001; padding: 30px; font-family: 'Courier New';
+        box-shadow: 0 0 50px #000;
+    }
+    #inventory-ui h2 { color: #f00; border-bottom: 2px solid #800; }
+    .inv-content { display: flex; gap: 40px; }
+    #notes-list { flex: 2; overflow-y: auto; max-height: 400px; }
+    #items-list { flex: 1; border-left: 1px solid #400; padding-left: 20px; }
+    .note-entry { background: rgba(50, 0, 0, 0.3); padding: 10px; margin-bottom: 10px; border-left: 4px solid #f00; }
+    
+    #boss-ui { 
+        position: absolute; top: 10%; left: 50%; transform: translateX(-50%);
+        width: 400px; height: 10px; background: #222; border: 2px solid #fff; display: none;
+    }
+    #boss-hp { width: 100%; height: 100%; background: #f00; transition: width 0.3s; }
+    #boss-text { color: #fff; text-align: center; font-weight: bold; margin-top: -25px; }
+    </style>
+</head>
+<body>
+    <div id="inventory-ui">
+    <h2>DENNÍK A INVENTÁR (Stlač J pre zavretie)</h2>
+    <div class="inv-content">
+        <div id="notes-list">
+            <h3>Nájdené záznamy:</h3>
+            <div id="collected-notes">Zatiaľ si nič nenašiel...</div>
+        </div>
+        <div id="items-list">
+            <h3>Zásoby:</h3>
+            <p>Náhradné batérie: <span id="inv-bat-count">0</span>x</p>
+            <p style="font-size: 0.8em; color: #888;">(Stlač [B] pre použitie batérie)</p>
+            <div id="torch-status" style="color: #f80; display: none; font-weight: bold;">[MÁŠ POSVÄTNÚ FAKĽU]</div>
+        </div>
+    </div>
+</div>
+
+<div id="boss-ui">
+    <div id="boss-text">PETER - STRÁŽCA LESA</div>
+    <div id="boss-hp"></div>
+</div>
+
+    <div id="cutscene">
+        <p id="cutscene-text"></p>
+    </div>
+
+    <div id="ui-container">
+        <div id="ui-papeky">Papeky: 0 / 8</div>
+        <div id="ui-stamina">Výdrž: 100%</div>
+        <div id="ui-battery">Batéria: 100%</div>
+        <div id="ui-hiding">Schovávaš sa...</div>
+        <div id="ui-paranoia">Niečo sa k tebe blíži...</div>
+    </div>
+    
+    <div id="static-noise"></div>
+    <div id="note-ui"></div>
+
+    <div id="arrow-container">
+        <div id="arrow">↑</div>
+        <div id="arrow-text">KEMP</div>
+    </div>
+
+    <div id="title-screen">
+        <h1 class="glitch">ONE NIGHT AT PETER</h1>
+        <div class="menu-container">
+            <div class="info-box">
+                <h2 style="color: #f00; margin-top: 0; border-bottom: 1px solid red;">HLÁSENIE O NEBEZPEČENSTVE</h2>
+                <p>Vstúpil si na územie, ktoré stráži **Peter**. Tento les už dávno nie je bezpečný.</p>
+                <p>**MISIA:** Musíš pozbierať **8 papekov** na zapálenie ohňa.</p>
+                <p style="color: #ff4444; font-weight: bold;">⚠️ OVLÁDANIE A MECHANIKY:</p>
+                <ul style="font-size: 0.9em; padding-left: 20px; color: #ddd;">
+                    <li><strong>[SHIFT]</strong> pre šprint. Ak ti dôjde výdrž, budeš kráčať veľmi pomaly!</li>
+                    <li>Baterka sa vybíja! Hľadaj batérie.</li>
+                    <li>Schovaj sa do kríkov a <strong>vypni baterku</strong>, Peter ťa stratí.</li>
+                    <li><strong>Pozor na tmu!</strong> Ak si príliš dlho potme alebo úplne vyčerpáš výdrž, začneš mať halucinácie.</li>
+                </ul>
+                <p style="font-size: 0.85em; color: #aaa; margin-top: 20px;">OVLÁDANIE: [WASD] Pohyb | [SHIFT] Šprint | [F] Baterka</p>
+                <p style="font-size: 0.7em; color: #666;">(Klikni kamkoľvek pre zvuk v menu)</p>
+            </div>
+            <img id="menu-peter" src="https://static.wikia.nocookie.net/meme-attack-roblox-wiki/images/9/91/Peter.png/revision/latest/thumbnail/width/360/height/450?cb=20210710081238" alt="Peter">
+        </div>
+        <button id="start-btn">PREŽIŤ NOC</button>
+    </div>
+
+    <div id="jumpscare">
+        <img id="jumpscare-img" src="https://img.itch.zone/aW1nLzEyNTAzMTI4LmpwZWc=/original/5fse5g.jpeg" alt="Jumpscare">
+    </div>
+
+    <div id="death-screen">
+        <h1 id="death-text">KONIEC HRY</h1>
+        <button onclick="location.reload()" style="padding: 15px 40px; cursor:pointer; background: #300; color: white; border: 2px solid red; font-family: 'Courier New';">SKÚSIŤ ZNOVU</button>
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+
+        // HUDOBNÉ SÚBORY 
+        const MENU_MUSIC_FILE = 'looby.mp3'; 
+        const BACKGROUND_MUSIC_FILE = 'pesnicka.mp3';
+        const ESCAPE_MUSIC_FILE = 'hudba2.mp3';
+        const JUMPSCARE_SOUND = 'you_stupid_ni_peter (1).mp3'; 
+        const CHASE_SOUND_1 = 'im-bouta-blow.mp3'; 
+        const CHASE_SOUND_2 = 'IM BOUT TO CUM.mp3'; 
+        const FOOTSTEP_SOUND = 'kroky.mp3'; 
+        const ALL_STICKS_SOUND = 'chicken-on-tree-screaming.mp3'; 
+        const HEARTBEAT_SOUND = 'srdce.mp3';
+        const AMBIENT_SOUND = 'ambient.mp3';
+        const BREATHING_SOUND = 'breathing.mp3';
+        const THUNDER_SOUND = 'https://actions.google.com/sounds/v1/weather/thunder_crack.ogg';
+
+        // TEXTÚRY
+        const STICK_IMAGE = 'https://cdn.shopify.com/s/files/1/1472/3568/collections/KDPine.png?v=1474517675'; 
+        const CAMPFIRE_IMAGE = 'https://wallpapers.com/images/hd/campfire-in-autumn-forest-png-27-192dnfwi21p6ep94.png'; 
+        const ENEMY_IMAGE = 'https://static.wikia.nocookie.net/meme-attack-roblox-wiki/images/9/91/Peter.png/revision/latest/thumbnail/width/360/height/450?cb=20210710081238';
+        const BATTERY_IMAGE = 'https://static.vecteezy.com/system/resources/previews/046/788/139/non_2x/battery-cell-3d-render-free-png.png';
+        const HIDING_SPOT_IMAGE = 'https://www.freeiconspng.com/uploads/bush-tree-png-tree-png-23.png';
+        const LANDMARK_IMAGE = 'https://www.campcover.co.za/cdn/shop/files/DomeTent3x3mSteelBlue01.png?v=1757923960'; 
+        const NOTE_IMAGE = 'https://upload.wikimedia.org/wikipedia/commons/e/e5/Post-it-note-transparent.png';
+        const GRASS_TEXTURE = 'https://cdn.jsdelivr.net/gh/mrdoob/three.js@master/examples/textures/terrain/grasslight-big.jpg';
+        const MOON_TEXTURE = 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e1/FullMoon2010.jpg/480px-FullMoon2010.jpg';
+
+        // Priprava audia
+        const menuMusic = new Audio(MENU_MUSIC_FILE); menuMusic.loop = true; menuMusic.volume = 0.5;
+        let bgMusic = new Audio(BACKGROUND_MUSIC_FILE); bgMusic.loop = true; bgMusic.volume = 0.25;
+        const heartbeatAudio = new Audio(HEARTBEAT_SOUND); heartbeatAudio.loop = true; heartbeatAudio.volume = 0;
+        const ambientAudio = new Audio(AMBIENT_SOUND); ambientAudio.loop = true; ambientAudio.volume = 0.3;
+        const breathingAudio = new Audio(BREATHING_SOUND); breathingAudio.volume = 0.6;
+        const thunderAudio = new Audio(THUNDER_SOUND); thunderAudio.volume = 0.8;
+
+        window.addEventListener('mousedown', () => {
+            if (menuMusic.paused && !isGameOver && !controls.isLocked && !hasSeenCutscene) {
+                menuMusic.play().catch(e => console.log("Audio block: " + e));
+            }
+        });
+
+        // Herné premenné
+        const STICKS_TO_WIN = 8;
+        const STICKS_TOTAL = 15;
+        let isGameOver = false;
+        let sticksCollected = 0;
+        let inventory = { notes: [], batteries: 0, hasTorch: false };
+let bossHP = 100;
+let inventoryOpen = false;
+
+function updateInventoryUI() {
+    document.getElementById('inv-bat-count').innerText = inventory.batteries;
+    if (inventory.notes.length > 0) {
+        document.getElementById('collected-notes').innerHTML = inventory.notes.map(n => `<div class="note-entry">${n}</div>`).join('');
+    }
+}
+        let lastStepTime = 0; 
+        let hasWon = false;
+        let stamina = 100;
+        let battery = 100;
+        let isHidden = false;
+        let paranoia = 0;
+        let isExhausted = false; // Trest za stratu staminy
+
+        // Premenné Cutscény a Kamery
+        let inCutscene = false;
+        let hasSeenCutscene = false;
+        let camCutsceneMode = false;
+        let camTargetPos = new THREE.Vector3();
+        let camTargetLook = new THREE.Vector3();
+
+        // HOJDANIE KAMERY
+        let bobTimer = 0;
+        const baseCameraHeight = 1.6;
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x020205);
+        scene.fog = new THREE.Fog(0x020205, 1, 80); 
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.body.appendChild(renderer.domElement);
+
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.05); 
+        scene.add(ambientLight);
+
+        // Blesk (Lightning)
+        const lightningLight = new THREE.DirectionalLight(0xffffff, 0);
+        lightningLight.position.set(0, 100, 0);
+        scene.add(lightningLight);
+        let flashTimer = 0;
+
+        // Baterka
+        let flashlightBaseIntensity = 2500;
+        const flashlight = new THREE.SpotLight(0xffffff, flashlightBaseIntensity, 80, Math.PI / 4, 0.4, 1);
+        scene.add(flashlight);
+        const flashlightTarget = new THREE.Object3D();
+        scene.add(flashlightTarget);
+        flashlight.target = flashlightTarget;
+
+        const loader = new THREE.TextureLoader();
+
+        // Mesiac
+        const moonTex = loader.load(MOON_TEXTURE);
+        const moonMat = new THREE.SpriteMaterial({ map: moonTex, color: 0xaaaaaa, blending: THREE.AdditiveBlending });
+        const moon = new THREE.Sprite(moonMat);
+        moon.scale.set(40, 40, 1);
+        moon.position.set(100, 80, -150);
+        scene.add(moon);
+
+        // HRANICE MAPY (Veľké Steny)
+        const boundarySize = 800; // Mapa má 800x800 (-400 do 400)
+        const mapLimit = (boundarySize / 2) - 2; // Hranica pre detekciu
+        const wallHeight = 50;
+        const wallGeo = new THREE.BoxGeometry(boundarySize, wallHeight, 4);
+        const wallMat = new THREE.MeshLambertMaterial({ color: 0x030303 }); // Temná čierna
+
+        const wallN = new THREE.Mesh(wallGeo, wallMat); wallN.position.set(0, wallHeight/2, -boundarySize/2); scene.add(wallN);
+        const wallS = new THREE.Mesh(wallGeo, wallMat); wallS.position.set(0, wallHeight/2, boundarySize/2); scene.add(wallS);
+        
+        const wallE_Geo = new THREE.BoxGeometry(4, wallHeight, boundarySize);
+        const wallE = new THREE.Mesh(wallE_Geo, wallMat); wallE.position.set(boundarySize/2, wallHeight/2, 0); scene.add(wallE);
+        const wallW = new THREE.Mesh(wallE_Geo, wallMat); wallW.position.set(-boundarySize/2, wallHeight/2, 0); scene.add(wallW);
+
+        // PARTICLE SYSTÉM PRE DÁŽĎ
+        const rainCount = 10000;
+        const rainGeo = new THREE.BufferGeometry();
+        const rainPos = new Float32Array(rainCount * 3);
+        const rainVel = [];
+        for(let i=0; i<rainCount; i++) {
+            rainPos[i*3] = (Math.random() - 0.5) * boundarySize;
+            rainPos[i*3+1] = Math.random() * 200;
+            rainPos[i*3+2] = (Math.random() - 0.5) * boundarySize;
+            rainVel.push(Math.random() * 0.5 + 1.0);
+        }
+        rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+        const rainMat = new THREE.PointsMaterial({ color: 0xaaaaaa, size: 0.1, transparent: true, opacity: 0.6 });
+        const rain = new THREE.Points(rainGeo, rainMat);
+        scene.add(rain);
+
+        // Táborák
+        const campfire = new THREE.Sprite(new THREE.SpriteMaterial({ map: loader.load(CAMPFIRE_IMAGE) }));
+        campfire.scale.set(7, 7, 1);
+        campfire.position.set(0, 3, 0); 
+        scene.add(campfire);
+        const fireLight = new THREE.PointLight(0xff5500, 0, 30);
+        fireLight.position.set(0, 2, 0);
+        scene.add(fireLight);
+
+        // Zem a Stromy
+        const treeObjects = [];
+        const treeGeo = new THREE.CylinderGeometry(0.8, 1.2, 30, 8);
+        const treeMat = new THREE.MeshLambertMaterial({ color: 0x1a0f00 });
+        for(let i = 0; i < 500; i++) {
+            const tree = new THREE.Mesh(treeGeo, treeMat);
+            const x = Math.random() * (boundarySize - 20) - (boundarySize/2 - 10);
+            const z = Math.random() * (boundarySize - 20) - (boundarySize/2 - 10);
+            if (Math.abs(x) < 35 && Math.abs(z) < 35) continue;
+            tree.position.set(x, 15, z);
+            scene.add(tree);
+            treeObjects.push(tree); 
+        }
+
+        const groundTex = loader.load(GRASS_TEXTURE);
+        groundTex.wrapS = THREE.RepeatWrapping; groundTex.wrapT = THREE.RepeatWrapping;
+        groundTex.repeat.set(100, 100); 
+        const floorMat = new THREE.MeshLambertMaterial({ map: groundTex, color: 0x222222 });
+        const floor = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), floorMat);
+        floor.rotation.x = -Math.PI / 2;
+        scene.add(floor);
+
+        // Nepriateľ Peter
+        const enemy = new THREE.Sprite(new THREE.SpriteMaterial({ map: loader.load(ENEMY_IMAGE) }));
+        enemy.scale.set(5, 5, 1);
+        enemy.position.set(120, 2.5, 120);
+        scene.add(enemy);
+
+        // FAKE PETER (HALUCINÁCIA)
+        const fakePeter = new THREE.Sprite(new THREE.SpriteMaterial({ map: loader.load(ENEMY_IMAGE), opacity: 0.8, transparent: true }));
+        fakePeter.scale.set(5, 5, 1);
+        fakePeter.visible = false;
+        scene.add(fakePeter);
+
+        // Predmety
+        const sticks = []; const batteries = []; const hidingSpots = []; const landmarks = []; const notes = [];
+        const stickTex = loader.load(STICK_IMAGE);
+        for(let i = 0; i < STICKS_TOTAL; i++) {
+            const group = new THREE.Group();
+            const stick = new THREE.Sprite(new THREE.SpriteMaterial({ map: stickTex }));
+            stick.scale.set(2.5, 2.5, 1);
+            group.add(stick);
+            const light = new THREE.PointLight(0x00ff00, 12, 10);
+            group.add(light);
+            group.position.set((Math.random() - 0.5) * (boundarySize - 50), 1.5, (Math.random() - 0.5) * (boundarySize - 50));
+            scene.add(group);
+            sticks.push(group);
+        }
+
+        const batteryTex = loader.load(BATTERY_IMAGE);
+        for(let i = 0; i < 15; i++) {
+            const bat = new THREE.Sprite(new THREE.SpriteMaterial({ map: batteryTex }));
+            bat.scale.set(1.5, 1.5, 1);
+            bat.position.set((Math.random() - 0.5) * (boundarySize - 50), 1, (Math.random() - 0.5) * (boundarySize - 50));
+            scene.add(bat);
+            batteries.push(bat);
+        }
+
+        const hidingTex = loader.load(HIDING_SPOT_IMAGE);
+        for(let i = 0; i < 50; i++) { 
+            const hide = new THREE.Sprite(new THREE.SpriteMaterial({ map: hidingTex }));
+            hide.scale.set(8, 8, 1);
+            hide.position.set((Math.random() - 0.5) * (boundarySize - 50), 4, (Math.random() - 0.5) * (boundarySize - 50));
+            scene.add(hide);
+            hidingSpots.push(hide);
+        }
+
+        const noteTex = loader.load(NOTE_IMAGE);
+        const loreTexts = [
+            "Nikdy nevypínaj baterku pridlho. Tvoja myseľ ťa zradí.",
+            "Bol tu predo mnou. Videl som ho, ale keď som zasvietil, bol preč...",
+            "Ak uvidíš krík, skry sa. Vypni svetlo a ani nedýchaj.",
+            "Ak budeš šprintovať až do úmoru, už mu neutečieš..."
+        ];
+        for(let i = 0; i < loreTexts.length; i++) {
+            const note = new THREE.Sprite(new THREE.SpriteMaterial({ map: noteTex }));
+            note.scale.set(1.5, 1.5, 1);
+            note.position.set((Math.random() - 0.5) * 300, 1.5, (Math.random() - 0.5) * 300);
+            note.userData = { text: loreTexts[i] }; 
+            scene.add(note);
+            notes.push(note);
+        }
+
+        const controls = new PointerLockControls(camera, document.body);
+        
+        const titleScreen = document.getElementById('title-screen');
+        const uiPapeky = document.getElementById('ui-papeky');
+        const uiStamina = document.getElementById('ui-stamina');
+        const uiBattery = document.getElementById('ui-battery');
+        const uiHiding = document.getElementById('ui-hiding');
+        const uiParanoia = document.getElementById('ui-paranoia');
+        const arrowCont = document.getElementById('arrow-container');
+        const arrowIcon = document.getElementById('arrow');
+        const staticNoise = document.getElementById('static-noise');
+        const noteUi = document.getElementById('note-ui');
+        
+        const cutsceneDiv = document.getElementById('cutscene');
+        const cutsceneText = document.getElementById('cutscene-text');
+
+        function playPeterVoice() {
+            if (isGameOver || !controls.isLocked || inCutscene) return;
+            const sounds = [CHASE_SOUND_1, CHASE_SOUND_2];
+            const randomChoice = sounds[Math.floor(Math.random() * sounds.length)];
+            const voice = new Audio(randomChoice);
+            voice.volume = 0.7;
+            voice.play().catch(() => {});
+            setTimeout(playPeterVoice, Math.random() * 7000 + 5000);
+        }
+
+        // ŽIVÁ IN-ENGINE CUTSCÉNA
+        function startCutscene() {
+            inCutscene = true;
+            camCutsceneMode = true;
+            cutsceneDiv.style.display = 'flex';
+            
+            // Fáza 1: Zameranie na papek
+            let targetStick = sticks[0].position;
+            camTargetPos.set(targetStick.x - 5, 2, targetStick.z - 5);
+            camTargetLook.copy(targetStick);
+            
+            cutsceneText.innerText = "Baterka mi už dlho nevydrží. Musím nájsť 8 papekov a zapáliť oheň.";
+            cutsceneText.className = 'fade-text';
+            
+            // Zvuk okolia
+            ambientAudio.play().catch(() => {});
+
+            setTimeout(() => {
+                // Fáza 2: Kamera odletí a zameria sa na Petra v diaľke
+                camTargetPos.set(enemy.position.x + 30, 4, enemy.position.z + 30);
+                camTargetLook.copy(enemy.position);
+                
+                cutsceneText.style.animation = 'none';
+                void cutsceneText.offsetWidth; // Force reflow
+                cutsceneText.innerText = "Ale nesmiem bežať až do úmoru... Niečo tu vonku čaká.";
+                cutsceneText.style.animation = 'fadeInOut 4s ease-in-out forwards';
+                
+            }, 4500);
+
+            setTimeout(() => {
+                // Fáza 3: Koniec cutscény, reset na hráča
+                camCutsceneMode = false;
+                camera.position.set(0, baseCameraHeight, 0); // Spawn hráča
+                camera.lookAt(0, baseCameraHeight, -1);
+                
+                cutsceneDiv.style.animation = 'fadeOutBg 2s forwards';
+                setTimeout(() => {
+                    cutsceneDiv.style.display = 'none';
+                    inCutscene = false;
+                    hasSeenCutscene = true;
+                    resumeGamePlay();
+                }, 2000);
+            }, 9000);
+        }
+
+        function resumeGamePlay() {
+            bgMusic.play().catch(() => {}); 
+            ambientAudio.play().catch(() => {});
+            heartbeatAudio.play().catch(() => {}); 
+            if(hasSeenCutscene) setTimeout(playPeterVoice, 2000);
+        }
+
+        document.getElementById('start-btn').addEventListener('click', () => { controls.lock(); });
+
+        controls.addEventListener('lock', () => {
+            titleScreen.style.display = 'none'; menuMusic.pause();
+            if (!isGameOver) {
+                if (!hasSeenCutscene) {
+                    startCutscene();
+                } else {
+                    resumeGamePlay();
+                }
+            }
+        });
+        
+        controls.addEventListener('unlock', () => { 
+            if (!isGameOver) {
+                titleScreen.style.display = 'flex'; menuMusic.play().catch(() => {});
+                bgMusic.pause(); ambientAudio.pause(); heartbeatAudio.pause();
+            }
+        });
+
+        function triggerJumpscare(win = false) {
+            if (isGameOver) return;
+            isGameOver = true; controls.unlock();
+            
+            bgMusic.pause(); menuMusic.pause(); ambientAudio.pause(); heartbeatAudio.pause(); thunderAudio.pause();
+            staticNoise.style.opacity = 0;
+
+            if (!win) {
+                document.getElementById('jumpscare').style.display = 'flex';
+                new Audio(JUMPSCARE_SOUND).play().catch(() => {});
+                setTimeout(() => {
+                    document.getElementById('jumpscare').style.display = 'none';
+                    document.getElementById('death-screen').style.display = 'flex';
+                }, 1800);
+            } else {
+                hasWon = true;
+                const dt = document.getElementById('death-text');
+                dt.innerText = "PREŽIL SI NOC!"; dt.style.color = "#0f0";
+                
+                fireLight.intensity = 100;
+                scene.background.setHex(0xff3300);
+                setTimeout(() => { document.getElementById('death-screen').style.display = 'flex'; }, 2000);
+            }
+        }
+
+        let moveForward = false, moveBackward = false, moveLeft = false, moveRight = false, isSprinting = false;
+        
+        document.addEventListener('keydown', (e) => {
+        // INVENTÁR (J)
+if (e.code === 'KeyJ') {
+    inventoryOpen = !inventoryOpen;
+    const invUI = document.getElementById('inventory-ui');
+
+    if (inventoryOpen) {
+        invUI.style.display = 'block';
+        controls.unlock(); // zastaví pohyb + kurzor
+    } else {
+        invUI.style.display = 'none';
+        controls.lock(); // vráti hráča späť do hry
+    }
+}
+            if (e.code === 'KeyB') {
+    if (inventory.batteries > 0) {
+        if (battery < 100) {
+            inventory.batteries--;
+            battery = 100; // Tu nastavujeme hodnotu na 100%
+            updateInventoryUI(); // Aktualizuje číslo v inventári
+            console.log("Batéria dobitá na 100%");
+        }
+    } else {
+        console.log("Nemáš žiadne batérie!");
+    }
+}
+if (e.code === 'KeyB' && inventory.batteries > 0 && battery < 90) {
+    inventory.batteries--; battery = Math.min(100, battery + 50); updateInventoryUI();
+}
+if (e.code === 'KeyE' && inventory.hasTorch) {
+    if (camera.position.distanceTo(enemy.position) < 8 && camera.position.distanceTo(campfire.position) < 10) {
+        bossHP -= 35;
+        document.getElementById('boss-hp').style.width = bossHP + "%";
+        enemy.position.x += 40; // Peter odskočí
+        if (bossHP <= 0) triggerJumpscare(true);
+    }
+}
+            if (e.code === 'KeyW') moveForward = true; if (e.code === 'KeyS') moveBackward = true;
+            if (e.code === 'KeyA') moveLeft = true; if (e.code === 'KeyD') moveRight = true;
+            if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') isSprinting = true;
+            if (e.code === 'KeyF') flashlight.visible = !flashlight.visible;
+        });
+        
+        document.addEventListener('keyup', (e) => {
+            if (e.code === 'KeyW') moveForward = false; if (e.code === 'KeyS') moveBackward = false;
+            if (e.code === 'KeyA') moveLeft = false; if (e.code === 'KeyD') moveRight = false;
+            if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') isSprinting = false;
+        });
+
+        function animate(time) {
+            requestAnimationFrame(animate);
+            const delta = 0.016; 
+            
+            // Logika animácie živej kamery v cutscéne
+            if (camCutsceneMode) {
+                camera.position.lerp(camTargetPos, delta * 2);
+                
+                // Plynulé otáčanie kamery k cieľu
+                const currentRot = camera.quaternion.clone();
+                camera.lookAt(camTargetLook);
+                const targetRot = camera.quaternion.clone();
+                camera.quaternion.copy(currentRot);
+                camera.quaternion.slerp(targetRot, delta * 3);
+            }
+
+            // Hráč sa hýbe a stráca staty iba ak nie je v cutscéne
+            if (controls.isLocked && !isGameOver && !inCutscene) {
+                // VYBÍJANIE BATERKY
+// VYBÍJANIE BATERKY (len keď je zapnutá)
+if (flashlight.visible) {
+    battery -= 0.5 * delta; // pomalšie vybíjanie
+}
+
+// clamp
+if (battery < 0) battery = 0;
+
+// UI
+uiBattery.innerText = `Batéria: ${Math.floor(battery)}%`;
+uiBattery.style.color = (battery < 20) ? "red" : "#ff0";
+
+// vypnutie keď je 0
+if (battery <= 0) {
+    flashlight.visible = false;
+}
+
+// clamp (aby nešla pod 0)
+if (battery < 0) battery = 0;
+
+// UI update
+uiBattery.innerText = `Batéria: ${Math.floor(battery)}%`;
+
+// farba keď je málo
+if (battery < 20) {
+    uiBattery.style.color = "red";
+} else {
+    uiBattery.style.color = "#ff0";
+}
+
+// vypnutie baterky keď sa vybije
+if (battery <= 0) {
+    flashlight.visible = false;
+}
+                const oldX = camera.position.x; const oldZ = camera.position.z;
+
+                let isMoving = moveForward || moveBackward || moveLeft || moveRight;
+                let currentSpeed = 8;
+
+                // STAMINA A TREST ZA VYČERPANIE
+                if (isMoving && isSprinting && stamina > 0 && !isExhausted) {
+                    currentSpeed = 16; 
+                    stamina -= 15 * delta; 
+                    if (stamina <= 0) {
+                        stamina = 0;
+                        isExhausted = true; // Hráč prešprintoval, dostáva trest
+                        breathingAudio.play().catch(()=>{}); // Začne hlasno dýchať
+                    }
+                } else {
+                    // Ak je vyčerpaný, stamina sa dobíja pomalšie
+                    let regenRate = isExhausted ? 4 : 8;
+                    if (stamina < 100) stamina += regenRate * delta; 
+                    
+                    // Odstránenie trestu, keď sa zotaví na 40%
+                    if (isExhausted && stamina > 40) {
+                        isExhausted = false; 
+                    }
+                }
+
+                // Aplikovanie rýchlosti chôdze
+                if (isExhausted) {
+                    currentSpeed = 2.5; // TREST: Veľmi pomalá chôdza
+                    uiStamina.innerText = "VYČERPANÝ!";
+                    uiStamina.style.color = "#f00";
+                } else {
+                    uiStamina.innerText = `Výdrž: ${Math.floor(stamina)}%`;
+                    uiStamina.style.color = (stamina < 20) ? "red" : "#0ff";
+                }
+                
+                if (stamina < 15 && isMoving && breathingAudio.paused) {
+                    breathingAudio.play().catch(()=>{});
+                }
+
+                if (moveForward) controls.moveForward(currentSpeed * delta);
+                if (moveBackward) controls.moveForward(-currentSpeed * delta);
+                if (moveLeft) controls.moveRight(-currentSpeed * delta);
+                if (moveRight) controls.moveRight(currentSpeed * delta);
+
+                // KOLÍZIA - HRANICE MAPY (Steny)
+                if (camera.position.x > mapLimit) camera.position.x = mapLimit;
+                if (camera.position.x < -mapLimit) camera.position.x = -mapLimit;
+                if (camera.position.z > mapLimit) camera.position.z = mapLimit;
+                if (camera.position.z < -mapLimit) camera.position.z = -mapLimit;
+
+                // Zber batérií do inventára
+batteries.forEach((bat) => {
+    if (bat.visible && camera.position.distanceTo(bat.position) < 3) {
+        bat.visible = false; inventory.batteries++; updateInventoryUI();
+    }
+});
+
+// Zber zápiskov do denníka
+notes.forEach((note) => {
+    if (note.visible && camera.position.distanceTo(note.position) < 3.5) {
+        if (!inventory.notes.includes(note.userData.text)) {
+            inventory.notes.push(note.userData.text);
+            note.visible = false; updateInventoryUI();
+        }
+    }
+});
+
+// Získanie fakle pri ohni po nazbieraní papekov
+if (sticksCollected >= STICKS_TO_WIN && camera.position.distanceTo(campfire.position) < 5 && !inventory.hasTorch) {
+    inventory.hasTorch = true;
+    document.getElementById('torch-status').style.display = 'block';
+    document.getElementById('boss-ui').style.display = 'block';
+    noteUi.style.display = 'block';
+    noteUi.innerText = "MÁŠ FAKĽU! Nalákaj Petra k ohňu a upáľ ho stlačením [E]!";
+}
+
+                // KOLÍZIE STROMY
+                for (let i = 0; i < treeObjects.length; i++) {
+                    const tree = treeObjects[i];
+                    const dx = camera.position.x - tree.position.x; const dz = camera.position.z - tree.position.z;
+                    if (dx*dx + dz*dz < 1.8) {
+                        camera.position.x = oldX; camera.position.z = oldZ; break; 
+                    }
+                }
+
+                // HOJDANIE KAMERY
+                if (isMoving) {
+                    bobTimer += currentSpeed * delta * 1.2; 
+                    camera.position.y = baseCameraHeight + Math.sin(bobTimer) * 0.15;
+                } else {
+                    bobTimer = 0; camera.position.y += (baseCameraHeight - camera.position.y) * 0.1;
+                }
+
+                // Kroky 
+                let stepDelay = isSprinting && !isExhausted ? 250 : (isExhausted ? 700 : 450);
+                if (isMoving && time - lastStepTime > stepDelay) { 
+                    const s = new Audio(FOOTSTEP_SOUND); s.volume = 0.15; s.play().catch(() => {});
+                    lastStepTime = time;
+                }
+
+                // SCHOVÁVANIE SA
+                isHidden = false;
+                for (let i = 0; i < hidingSpots.length; i++) {
+                    if (camera.position.distanceTo(hidingSpots[i].position) < 4 && !flashlight.visible) {
+                        isHidden = true; break;
+                    }
+                }
+                uiHiding.style.display = isHidden ? "block" : "none";
+
+                // --- PARANOJA A HALUCINÁCIE ---
+                if (!flashlight.visible || stamina < 10) {
+                    paranoia += delta * 2; 
+                } else {
+                    paranoia -= delta * 3; 
+                    if (paranoia < 0) paranoia = 0;
+                }
+
+                if (paranoia > 20 && !fakePeter.visible) {
+                    const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+                    fakePeter.position.copy(camera.position).add(dir.multiplyScalar(12));
+                    fakePeter.position.y = 2.5;
+                    fakePeter.material.color.setHex(0xffaaaa); 
+                    fakePeter.visible = true;
+                    uiParanoia.style.display = "block";
+                    breathingAudio.play().catch(()=>{}); 
+                }
+
+                if (fakePeter.visible) {
+                    fakePeter.lookAt(camera.position); 
+                    if (flashlight.visible) {
+                        fakePeter.visible = false;
+                        paranoia = 0;
+                        uiParanoia.innerText = "BOLA TO LEN HALUCINÁCIA...";
+                        uiParanoia.style.color = "#aaa";
+                        setTimeout(() => { 
+                            uiParanoia.style.display = "none"; 
+                            uiParanoia.innerText = "Niečo sa k tebe blíži...";
+                            uiParanoia.style.color = "#800";
+                        }, 2500);
+                    }
+                }
+
+                // --- ANIMÁCIA DAŽĎA ---
+                const positions = rain.geometry.attributes.position.array;
+                for(let i=0; i<rainCount; i++) {
+                    positions[i*3+1] -= rainVel[i] * delta * 50; 
+                    if (positions[i*3+1] < 0) {
+                        positions[i*3+1] = 100 + Math.random() * 100; 
+                    }
+                }
+                rain.geometry.attributes.position.needsUpdate = true;
+
+                // --- SYSTÉM BLESKOV ---
+                if (flashTimer > 0) {
+                    flashTimer -= delta;
+                    lightningLight.intensity = Math.max(0, flashTimer * 10);
+                    scene.background.setHex(0x333344); 
+                } else {
+                    lightningLight.intensity = 0;
+                    scene.background.setHex(hasWon ? 0x110000 : 0x020205);
+                    if (Math.random() < 0.001) { 
+                        flashTimer = 0.5;
+                        thunderAudio.currentTime = 0;
+                        thunderAudio.play().catch(()=>{});
+                    }
+                }
+
+                // ZBER PAPEKOV
+                sticks.forEach((group) => {
+                    if (group.visible && camera.position.distanceTo(group.position) < 4) {
+                        group.visible = false; sticksCollected++;
+                        uiPapeky.innerText = `Papeky: ${sticksCollected} / ${STICKS_TO_WIN}`;
+                        
+                        if (sticksCollected === STICKS_TO_WIN) {
+                            uiPapeky.innerText = "RÝCHLO K OHŇU!"; arrowCont.style.display = 'block';
+                            new Audio(ALL_STICKS_SOUND).play().catch(() => {});
+                            bgMusic.pause(); bgMusic = new Audio(ESCAPE_MUSIC_FILE); bgMusic.loop = true;
+                            bgMusic.play().catch(() => {}); scene.fog.color.setHex(0x330000); scene.background.setHex(0x110000);
+                        }
+                    }
+                });
+
+                if (sticksCollected >= STICKS_TO_WIN) {
+                    const playerPos = new THREE.Vector2(camera.position.x, camera.position.z);
+                    const campPos = new THREE.Vector2(0, 0); 
+                    const angleToCamp = Math.atan2(campPos.x - playerPos.x, campPos.y - playerPos.y);
+                    const worldDir = new THREE.Vector3(); camera.getWorldDirection(worldDir);
+                    const playerAngle = Math.atan2(worldDir.x, worldDir.z);
+                    arrowIcon.style.transform = `rotate(${angleToCamp - playerAngle}rad)`;
+                }
+
+                if (sticksCollected >= STICKS_TO_WIN && camera.position.distanceTo(campfire.position) < 6) triggerJumpscare(true);
+
+                // ZÁPISKY
+                let readingNote = false;
+                notes.forEach((note) => {
+                    if (note.visible && camera.position.distanceTo(note.position) < 3.5) {
+                        noteUi.style.display = 'block'; noteUi.innerText = note.userData.text; readingNote = true;
+                    }
+                });
+                if (!readingNote) noteUi.style.display = 'none';
+
+                // NEPRIATEĽ (PETER) AI
+                const distanceToPeter = camera.position.distanceTo(enemy.position);
+                heartbeatAudio.volume = Math.max(0, Math.min(1, 1 - (distanceToPeter / 35)));
+                if (distanceToPeter < 25) {
+                    staticNoise.style.opacity = 1 - (distanceToPeter / 25);
+                    if (Math.random() > 0.8 && flashlight.visible) { flashlight.intensity = flashlightBaseIntensity * 0.2; }
+                } else { staticNoise.style.opacity = 0; }
+
+                if (!isHidden) {
+                    let pSpeed = 3.8 + (sticksCollected * 0.5); 
+                    const pDir = new THREE.Vector3().subVectors(camera.position, enemy.position);
+                    pDir.y = 0; pDir.normalize();
+                    enemy.position.add(pDir.multiplyScalar(pSpeed * delta));
+                    
+                    // Kolízia Petra s okrajom mapy
+                    if (enemy.position.x > mapLimit) enemy.position.x = mapLimit;
+                    if (enemy.position.x < -mapLimit) enemy.position.x = -mapLimit;
+                    if (enemy.position.z > mapLimit) enemy.position.z = mapLimit;
+                    if (enemy.position.z < -mapLimit) enemy.position.z = -mapLimit;
+                } else {
+                    enemy.position.x += (Math.random() - 0.5) * delta;
+                    enemy.position.z += (Math.random() - 0.5) * delta;
+                }
+                
+                if (distanceToPeter < 2.5 && !isHidden) triggerJumpscare(false);
+
+                flashlight.position.copy(camera.position);
+                const target = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+                flashlightTarget.position.copy(camera.position).add(target);
+            }
+
+            if (hasWon) { fireLight.intensity = Math.random() * 200 + 100; }
+            renderer.render(scene, camera);
+        }
+        requestAnimationFrame(animate); 
+    </script>
+</body>
+</html>
