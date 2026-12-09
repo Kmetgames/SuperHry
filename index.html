@@ -184,6 +184,46 @@
     .game-meta .author { color: var(--muted); }
     .game-meta .play { color: var(--cyan); }
     .empty { text-align: center; color: var(--muted); grid-column: 1 / -1; padding: 40px 0; }
+    .thumb video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.3s; }
+    .game.playing .thumb video { opacity: 1; }
+    .game-meta .info-btn {
+      font-family: inherit; font-weight: 800; font-size: 0.82rem; cursor: pointer;
+      background: var(--white); color: var(--navy-2); border: 2px solid rgba(15,27,45,0.1);
+      padding: 6px 12px; border-radius: 999px; transition: 0.2s;
+    }
+    .game-meta .info-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+    .game-meta .right { display: flex; align-items: center; gap: 12px; }
+
+    /* ---------- OKNO S POPISOM HRY ---------- */
+    .modal {
+      position: fixed; inset: 0; z-index: 100; display: grid; place-items: center;
+      background: rgba(15,27,45,0.65); backdrop-filter: blur(6px); padding: 20px;
+      opacity: 0; pointer-events: none; transition: opacity 0.25s;
+    }
+    .modal.open { opacity: 1; pointer-events: auto; }
+    .modal-box {
+      background: var(--white); border-radius: 24px; overflow: hidden; width: min(760px, 100%);
+      max-height: 92vh; overflow-y: auto; box-shadow: 0 30px 80px rgba(0,0,0,0.35);
+      transform: translateY(20px) scale(0.98); transition: transform 0.25s;
+    }
+    .modal.open .modal-box { transform: none; }
+    .modal-media { aspect-ratio: 16 / 9; background: var(--navy); position: relative; display: grid; place-items: center; }
+    .modal-media img, .modal-media video { width: 100%; height: 100%; object-fit: cover; }
+    .modal-media .placeholder { font-size: 4rem; font-weight: 900; color: #fff; }
+    .modal-close {
+      position: absolute; top: 14px; right: 14px; width: 42px; height: 42px; border-radius: 50%;
+      border: none; cursor: pointer; background: rgba(255,255,255,0.92); color: var(--navy);
+      font-size: 1.4rem; font-weight: 900; line-height: 1;
+    }
+    .modal-body { padding: 28px 32px 32px; }
+    .modal-body .tag { display: inline-block; background: var(--cyan-light); color: var(--cyan); font-weight: 800; font-size: 0.78rem; padding: 5px 12px; border-radius: 999px; margin-bottom: 10px; }
+    .modal-body h3 { font-size: 1.8rem; font-weight: 900; line-height: 1.15; margin-bottom: 12px; }
+    .modal-body .long { color: var(--muted); margin-bottom: 18px; }
+    .modal-body h4 { font-size: 0.95rem; font-weight: 800; margin: 18px 0 8px; }
+    .modal-body ul { padding-left: 20px; color: var(--muted); font-size: 0.95rem; }
+    .modal-body .keys { display: flex; flex-wrap: wrap; gap: 8px; }
+    .modal-body .keys span { background: var(--bg); border: 1px solid rgba(15,27,45,0.1); border-radius: 10px; padding: 5px 10px; font-size: 0.85rem; font-weight: 600; }
+    .modal-body .btn { margin-top: 24px; }
 
     /* ---------- O NÁS ---------- */
     .about-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px; }
@@ -363,6 +403,14 @@
     </div>
   </section>
 
+  <!-- ===== OKNO S POPISOM HRY ===== -->
+  <div class="modal" id="modal" aria-hidden="true">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-media" id="modalMedia"></div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
   <!-- ===== PÄTA ===== -->
   <footer>
     <div class="wrap">
@@ -387,23 +435,61 @@
        - obrazok:  náhľad hry (nepovinné; ak chýba, ukáže sa farebná kartička)
        - kategoria: napr. "Akčné", "Logické", "Arkády"
        - autor:    kto hru spravil
+       - video:    krátke video, ktoré sa prehrá pri prejdení myšou (nepovinné)
+       - dlhyPopis, vlastnosti, ovladanie: text do okna "Popis" (nepovinné)
        ========================================================= */
     const HRY = [
       {
-        nazov: "Wall of Flesh",
-        popis: "Stena z mäsa sa zatvára. Strieľaj, uhýbaj, zbieraj krv a poraz tri bossy.",
-        odkaz: "hry/wall-of-flesh/",
-        obrazok: "hry/wall-of-flesh/nahlad.jpg",
-        kategoria: "Akčné",
-        autor: "Kmeť"
+        nazov: "One Night At Peter",
+        popis: "Horor v temnom lese. Pozbieraj 8 papekov na oheň skôr, než ťa nájde Peter.",
+        odkaz: "hry/one-night-at-peter/",
+        obrazok: "hry/one-night-at-peter/nahlad.webp",
+        kategoria: "Horor",
+        autor: "Kmeť",
+        dlhyPopis: "Vstúpil si na územie, ktoré stráži Peter – strážca lesa. Tento les už dávno nie je bezpečný. Tvojou úlohou je prežiť noc: nájdi v tme 8 papekov, zapáľ oheň v kempe a nedaj sa chytiť. Baterka sa vybíja, výdrž dochádza a čím dlhšie si v tme, tým viac začneš vidieť veci, ktoré tam nie sú.",
+        vlastnosti: [
+          "Zbieraj 8 papekov a dones ich do kempu",
+          "Baterka sa vybíja – hľadaj náhradné batérie",
+          "Schovaj sa v kríkoch a vypni baterku, Peter ťa stratí",
+          "Denník so záznamami, ktoré nájdeš v lese",
+          "Halucinácie pri dlhej tme a vyčerpaní"
+        ],
+        ovladanie: ["WASD – pohyb", "SHIFT – šprint", "F – baterka", "B – použiť batériu", "J – denník"]
       },
       {
-        nazov: "Starý Chren",
-        popis: "Záchranca sveta v 16-bit štýle. Misie, obchod, zbrane a päť rôznych koncov.",
+        nazov: "Wall of Flesh",
+        popis: "Stena z mäsa sa zatvára. Strieľaj, uhýbaj, zbieraj krv, mutuj a poraz tri bossy.",
+        odkaz: "hry/wall-of-flesh/",
+        obrazok: "hry/wall-of-flesh/nahlad.png",
+        video: "hry/wall-of-flesh/video.mp4",
+        kategoria: "Akčné",
+        autor: "Kmeť",
+        dlhyPopis: "Zobudil si sa vo vnútri niečoho, čo dýcha. Steny sú teplé, vlhké a hladné a miestnosť sa každú minútu zmenšuje. Mäso na teba posiela svoje deti – prelej ich krv a stena sa stiahne. Hlboko v stenách žijú tri orgány: Srdce, Papuľa a Chrbtica. Vytrhni ich, rozbi stenu a utečieš von. Pixel-art survival v štýle Vampire Survivors.",
+        vlastnosti: [
+          "Tri bossy: Srdce, Papuľa a Chrbtica – každý odomkne bossovú schopnosť",
+          "Mutácie pri level-upe: čepele, míny, blesky, kyselina, štít…",
+          "Zbieraj krv a odtláčaj stenu späť",
+          "Neskôr sa stena zraní, nepriatelia mutujú a dá sa z nej utiecť",
+          "Achievementy s pixelovými odznakmi, funguje aj na mobile"
+        ],
+        ovladanie: ["WASD – pohyb", "Myš – mierenie", "Klik – streľba", "MEDZERA – dash", "1 2 3 – výber mutácie", "M / N – zvuk / hudba"]
+      },
+      {
+        nazov: "Starý Chren: Záchranca sveta",
+        popis: "16-bit akcia s brokovnicou. Misie, obchod, zbrane, pes parťák a päť rôznych koncov.",
         odkaz: "hry/stary-chren/",
-        obrazok: "hry/stary-chren/nahlad.jpg",
+        obrazok: "hry/stary-chren/nahlad.svg",
         kategoria: "Príbehové",
-        autor: "Kmeť"
+        autor: "Kmeť",
+        dlhyPopis: "Starý Chren z lavičky č. 7 sa rozhodol zachrániť svet. S brokovnicou, sklenenou fľašou a kôrkou chleba ide proti agentom, Káčerovi aj jeho prasaťu – až po finále s Marekom Baranom v krčme. Vyber si dobrú alebo temnú cestu a zisti, ako to celé skončí.",
+        vlastnosti: [
+          "Misie s hviezdičkovým hodnotením a bossmi",
+          "Obchod so zbraňami a vylepšeniami, pes parťák",
+          "Dobrá aj temná cesta – päť rôznych koncov",
+          "SUPER útok, Combo Fever a UFO maják",
+          "CRT filter a dotykové ovládanie pre mobil"
+        ],
+        ovladanie: ["WASD – pohyb", "MEDZERA – skok", "SHIFT – kotúľ", "J / klik – streľba", "K – úder pažbou", "G – fľaša", "1-4 / TAB – zbraň", "F – interakcia", "Q – SUPER", "P – pauza"]
       },
       {
         nazov: "GTA Bystrica",
@@ -453,9 +539,10 @@
           ? `<img src="${esc(h.obrazok)}" alt="${esc(h.nazov)}" loading="lazy">`
           : `<div class="placeholder">${esc(h.nazov.charAt(0))}</div>`;
         return `
-          <a class="game" href="${esc(h.odkaz)}">
+          <a class="game" href="${esc(h.odkaz)}" data-i="${i}">
             <div class="thumb" style="background:${grad(i)}">
               ${nahlad}
+              ${h.video ? `<video src="${esc(h.video)}" muted loop playsinline preload="none"></video>` : ""}
               <div class="tag">${esc(h.kategoria)}</div>
               <div class="play-overlay"><span><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span></div>
             </div>
@@ -464,7 +551,10 @@
               <p>${esc(h.popis)}</p>
               <div class="game-meta">
                 <span class="author">od ${esc(h.autor)}</span>
-                <span class="play">Hrať →</span>
+                <span class="right">
+                  <button type="button" class="info-btn" data-info="${i}">Popis</button>
+                  <span class="play">Hrať →</span>
+                </span>
               </div>
             </div>
           </a>`;
@@ -481,6 +571,51 @@
       vykresliHry(b.dataset.k);
     });
     vykresliHry("Všetky");
+
+    /* video náhľad pri prejdení myšou */
+    gamesEl.addEventListener("mouseover", e => {
+      const g = e.target.closest(".game"); const v = g && g.querySelector("video");
+      if (v && !g.classList.contains("playing")) { g.classList.add("playing"); v.play().catch(() => {}); }
+    });
+    gamesEl.addEventListener("mouseout", e => {
+      const g = e.target.closest(".game"); if (!g || g.contains(e.relatedTarget)) return;
+      const v = g.querySelector("video"); if (v) { g.classList.remove("playing"); v.pause(); }
+    });
+
+    /* okno s popisom hry */
+    const modal = document.getElementById("modal");
+    function otvorOkno(i) {
+      const h = HRY[i];
+      document.getElementById("modalMedia").innerHTML =
+        (h.video ? `<video src="${esc(h.video)}" autoplay muted loop playsinline${h.obrazok ? ` poster="${esc(h.obrazok)}"` : ""}></video>`
+          : h.obrazok ? `<img src="${esc(h.obrazok)}" alt="${esc(h.nazov)}">`
+          : `<div class="placeholder">${esc(h.nazov.charAt(0))}</div>`) +
+        `<button class="modal-close" id="modalClose" aria-label="Zavrieť">×</button>`;
+      document.getElementById("modalMedia").style.background = grad(i);
+      document.getElementById("modalBody").innerHTML = `
+        <span class="tag">${esc(h.kategoria)}</span>
+        <h3 id="modalTitle">${esc(h.nazov)}</h3>
+        <p class="long">${esc(h.dlhyPopis || h.popis)}</p>
+        ${h.vlastnosti ? `<h4>Čo ťa čaká</h4><ul>${h.vlastnosti.map(v => `<li>${esc(v)}</li>`).join("")}</ul>` : ""}
+        ${h.ovladanie ? `<h4>Ovládanie</h4><div class="keys">${h.ovladanie.map(k => `<span>${esc(k)}</span>`).join("")}</div>` : ""}
+        <a class="btn btn-primary" href="${esc(h.odkaz)}">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          Hrať ${esc(h.nazov)}
+        </a>`;
+      modal.classList.add("open"); modal.setAttribute("aria-hidden", "false");
+      document.body.style.overflow = "hidden";
+    }
+    function zavriOkno() {
+      modal.classList.remove("open"); modal.setAttribute("aria-hidden", "true");
+      document.body.style.overflow = "";
+      const v = modal.querySelector("video"); if (v) v.pause();
+    }
+    gamesEl.addEventListener("click", e => {
+      const b = e.target.closest(".info-btn"); if (!b) return;
+      e.preventDefault(); otvorOkno(+b.dataset.info);
+    });
+    modal.addEventListener("click", e => { if (e.target === modal || e.target.closest("#modalClose")) zavriOkno(); });
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && modal.classList.contains("open")) zavriOkno(); });
 
     document.getElementById("team").innerHTML = TIM.map((t, i) => `
       <div class="member reveal">
