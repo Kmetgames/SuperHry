@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dobrú chuť</title>
+<meta name="claude:search" content="Krátka psychologická hororová hra z prvej osoby v slovenčine. Hráč ako Gašpo chodí po tmavých chodbách psychiatrického ústavu a preklikáva sa textom, kým postupne zisťuje, čo mu dávajú do jedla. Pixelové 3D chodby, písací stroj, šum, šepoty a pomalý slow-burn príbeh s nechutným a smutným koncom.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- Special Elite: opotrebovaný písací stroj, má celú slovenskú diakritiku (ľ ť ď ň ô ä ŕ ĺ) -->
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: #ddd;
+    font-family: "Special Elite", "Courier Prime", "Courier New", monospace; user-select: none; }
+  /* analógový text: rozpitý atrament + jemný farebný posun ako na starej obrazovke */
+  #box, #title, #end, #hint, #prompt, .whisper {
+    text-shadow: 0 0 1px rgba(230,225,210,.55), .8px 0 0 rgba(170,30,25,.28), -.8px 0 0 rgba(40,90,150,.22);
+  }
+  #txt { animation: jitter 6s steps(1) infinite; }
+  @keyframes jitter { 0%{transform:none} 31%{transform:translate(.4px,-.3px)} 32%{transform:none} 77%{transform:translate(-.3px,.4px)} 78%{transform:none} }
+  #scan { background: repeating-linear-gradient(to bottom, rgba(0,0,0,.18) 0 1px, transparent 1px 3px); mix-blend-mode: multiply; }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; transition: filter 1s; }
+  .layer { position: fixed; inset: 0; pointer-events: none; }
+  #vig { background: radial-gradient(ellipse at center, transparent 35%, rgba(0,0,0,.95) 100%); }
+  #tint { background: #7a1a10; mix-blend-mode: multiply; opacity: 0; transition: opacity 2s; }
+  #flash { background: #5a0000; opacity: 0; transition: opacity .6s; }
+  #shade { background: #000; opacity: 1; transition: opacity 1.2s; }
+  #hint { position: fixed; top: 20px; left: 24px; font-size: 14px; letter-spacing: 3px;
+    color: rgba(220,218,205,.38); text-transform: lowercase; transition: opacity 1s; }
+  #prompt { position: fixed; left: 50%; top: 62%; transform: translateX(-50%); font-size: 13px;
+    letter-spacing: 4px; color: rgba(230,228,215,.65); display: none; }
+  #box { position: fixed; left: 50%; bottom: 9vh; transform: translateX(-50%);
+    width: min(760px, 88vw); min-height: 130px; display: none; }
+  #who { font-size: 12px; letter-spacing: 5px; text-transform: uppercase; color: #7d7a70;
+    margin-bottom: 12px; height: 15px; }
+  #txt { font-size: clamp(18px, 2.3vw, 24px); line-height: 1.6; color: #e2dfd4; white-space: pre-wrap; }
+  #txt.inner { color: #a9a597; }
+  #txt.doc { color: #b3ad98; font-size: clamp(15px, 1.9vw, 19px); letter-spacing: 1px; }
+  #more { position: fixed; right: 0; bottom: -28px; font-size: 12px; color: rgba(200,200,190,.3); letter-spacing: 3px; }
+  .shake { animation: shake .35s; }
+  @keyframes shake { 20%{transform:translate(-52%,2px)} 40%{transform:translate(-48%,-2px)} 60%{transform:translate(-51%,1px)} 80%{transform:translate(-49%,-1px)} }
+  .whisper { position: fixed; font-style: italic; color: rgba(210,200,190,0); pointer-events: none;
+    transition: color 1.6s, transform 4s; font-size: 18px; letter-spacing: 2px; }
+  #title, #end { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; text-align: center; background: #000; cursor: pointer; }
+  #title h1 { font-weight: normal; letter-spacing: 14px; font-size: clamp(26px, 5vw, 54px); margin: 0 0 18px; color: #d8d4c8; }
+  #title p { color: #6f6c63; letter-spacing: 3px; font-size: 13px; margin: 6px; }
+  #title .start { margin-top: 40px; color: #a9a597; animation: pulse 3s infinite; }
+  @keyframes pulse { 50% { opacity: .25; } }
+  #end { display: none; cursor: default; }
+  #end div { opacity: 0; transition: opacity 3s; }
+  #end .big { font-size: clamp(24px, 4vw, 44px); color: #d6d1c4; font-style: italic; }
+  #end .small { margin-top: 26px; color: #8b877b; font-size: 18px; letter-spacing: 2px; }
+  #end .fin { margin-top: 80px; color: #4f4c45; font-size: 12px; letter-spacing: 8px; }
+  #end button { margin-top: 18px; background: none; border: 1px solid #333; color: #666; font-family: inherit;
+    letter-spacing: 4px; padding: 8px 18px; cursor: pointer; }
+</style>
+</head>
+<body>
+<canvas id="c" width="320" height="200"></canvas>
+<div class="layer" id="tint"></div>
+<div class="layer" id="vig"></div>
+<div class="layer" id="flash"></div>
+<div class="layer" id="shade"></div>
+<div class="layer" id="scan" style="z-index:5"></div>
+<div id="hint"></div>
+<div id="prompt">[ E ]</div>
+<div id="box"><div id="who"></div><div id="txt"></div><div id="more">klik</div></div>
+
+<div id="title">
+  <h1>DOBRÚ CHUŤ</h1>
+  <p>slúchadlá · tma · pomaly</p>
+  <p style="margin-top:30px">WASD chôdza · myš / šípky otáčanie · E interakcia · klik / medzera ďalej</p>
+  <p class="start">klikni</p>
+</div>
+<div id="end">
+  <div class="big" id="e1">Gašpo, počuješ ma?</div>
+  <div class="small" id="e2">Obed je o dvanástej. Dobrú chuť.</div>
+  <div class="fin" id="e3">KONIEC<br><button onclick="location.reload()">znova</button></div>
+</div>
+
+<script>
+/* =====================================================================
+   PRÍBEH
+   riadok: [kto, text, efekt]
+   kto: ""  = vnútorný hlas (kurzíva), "?" = nejasné kto, alebo meno
+   efekt: sting | heart | red | shake | black | slow
+   ===================================================================== */
+const STORY = [
+  { t: "text", mad: 0, dark: 1, lines: [
+    ["", "Biela.", "slow"],
+    ["", "Všetko je biele. Strop. Svetlo. Moje ruky."],
+    ["?", "Gašpo. Gašpo, počuješ ma?"],
+    ["", "Nepoznám ten hlas. Alebo poznám. Je príliš blízko pri uchu."],
+    ["?", "Si tu pre svoje dobro. Pamätáš si, prečo si tu?"],
+    ["Gašpo", "Nie."],
+    ["?", "To je v poriadku. To je úplne v poriadku."],
+    ["", "Niekto sa usmieva. Nevidím to. Počujem to."],
+    ["?", "Obed je o dvanástej. Nezabudni prísť."],
+    ["?", "Musíš jesť. Všetko."]
+  ]},
+  { t: "walk", mad: .05, fog: 9, start: [2.5, 2.5, Math.PI / 2], goal: "jedalen",
+    hint: "jedáleň · koniec chodby, vpravo dole",
+    side: {
+      cell: [["", "Pod posteľou stojí plechový nočník. Čistý. Vonia chlórom."], ["", "Posteľ je ustlaná. Neustlal som ju."]],
+      door7: [
+        ["", "Dvere s číslom 7. Za nimi niekto dýcha. Pomaly. Pravidelne."],
+        ["?", "...nejedz..."],
+        ["", "Možno sa mi to len zdalo. Ten hlas znel ako môj."]
+      ],
+      exit: [["", "Dvere von. Zamknuté."], ["", "Samozrejme, že sú zamknuté. Prečo som si myslel, že nebudú?"]],
+      nurse: [["", "Sesterská izba. Nikto tu nie je."], ["", "Na stole stojí hrnček. Ešte sa z neho parí."]]
+    }
+  },
+  { t: "text", mad: .1, lines: [
+    ["", "Jedáleň je prázdna. Prestreté je len pre jedného."],
+    ["", "Polievka. Hnedá, hustá. Na hladine sa nič neleskne. Nič sa nehýbe."],
+    ["?", "Jedz, Gašpo."],
+    ["", "Obzriem sa. Za mnou nikto nestojí."],
+    ["", "Vonia klinčekmi. Veľa klinčekov. Akoby niekto niečo prekrýval."],
+    ["", "Chuť je zemitá. Trochu horká. Zrnitá. Niečo mi ostane medzi zubami."],
+    ["", "Zjem všetko. Neviem prečo. Ruky to robia samé."],
+    ["", "Teplo. Príjemné teplo sa rozlieva od žalúdka až do končekov prstov."],
+    ["Sestra", "Všetko? Šikovný."],
+    ["", "Nepočul som ju prísť."],
+    ["", "Neviem, ako dlho tam stála."],
+    ["", "...", "black"]
+  ]},
+  { t: "text", mad: .25, dark: 1, lines: [
+    ["", "Druhý deň. Alebo tretí."],
+    ["", "V noci som použil nočník. Viem, že som ho použil."],
+    ["", "Ráno bol prázdny. Umytý. Voňal chlórom."],
+    ["?", "Spal si dobre?"],
+    ["Gašpo", "Kto je tam?"],
+    ["?", "Spal si dobre, Gašpo?"],
+    ["", "Mám pocit, že som to povedal ja."],
+    ["", "Z úst mi ide pach, ktorý zubná pasta neprekryje. Cítim ho, aj keď nedýcham."],
+    ["?", "Obed."]
+  ]},
+  { t: "walk", mad: .3, fog: 7.5, start: [2.5, 2.5, Math.PI / 2], goal: "jedalen",
+    hint: "jedáleň",
+    side: {
+      cell: [["", "Nočník je zase čistý. Príliš čistý. Ako tanier po umytí."]],
+      door7: [
+        ["", "Zaklopem."],
+        ["?", "Ty ešte rozprávaš."],
+        ["?", "Ja už nie dlho. Prestal som jesť. Preto ma zamkli."],
+        ["?", "Nočník, Gašpo. Pozri sa ráno do nočníka. A potom sa pozri, kam to nosia."],
+        ["Gašpo", "Kto si?"],
+        ["", "Ticho. Len to dýchanie. Teraz rýchlejšie."]
+      ],
+      exit: [["", "Zamknuté."], ["", "Na skle je zvnútra odtlačok dlane. Hnedý. Prsty sú príliš dlhé."]],
+      nurse: [["", "Hrnček sa stále parí."], ["", "Od včera."]]
+    }
+  },
+  { t: "text", mad: .38, lines: [
+    ["", "Zase prestreté pre jedného."],
+    ["", "Kúsky v polievke sú dnes väčšie. Tmavé. Nerovnomerné."],
+    ["", "Jeden rozotriem lyžicou o okraj taniera."],
+    ["", "Nie je to mäso. Nie je to zelenina."],
+    ["", "Cez klinčeky sa predrie pach. Teplý. Sladkastý. Ľudský.", "heart"],
+    ["", "Spoznám ho. Každý ho pozná."],
+    ["", "Žalúdok sa mi zovrie, ale nezvraciam. Telo si už zvyklo."],
+    ["", "To je na tom to najhoršie."],
+    ["Sestra", "Dnes nemáš hlad?"],
+    ["Gašpo", "Mám."],
+    ["", "Klamem. Ona to vie. Usmieva sa aj tak."],
+    ["", "Jedlo si napchám do vrecka. Je teplé a mazľavé a lepí sa mi na stehno."],
+    ["", "Večer pôjdem do sesterskej izby."],
+    ["", "Musím vedieť."],
+    ["", "...", "black"]
+  ]},
+  { t: "walk", mad: .5, fog: 4.6, night: true, figure: true, start: [2.5, 2.5, Math.PI / 2], goal: "nurse",
+    hint: "sesterská izba · ticho",
+    side: {
+      cell: [["", "Vrecko na nohaviciach je prázdne. Vyčistené. Rovnako ako nočník."]],
+      door7: [
+        ["", "Dvere č. 7 sú pootvorené."],
+        ["", "Izba je prázdna. Nočník pod posteľou je plný po okraj. Ten tu nikto neodniesol."],
+        ["?", "Jemu už nemusia."],
+        ["", "Neodpoviem. Nechcem počuť, kto by odpovedal mne."]
+      ],
+      exit: [["", "Zamknuté."], ["", "Za dverami počuť dážď. Alebo smiech. Alebo niekoho, kto žuje."]],
+      jedalen: [["", "Stoličky sú otočené ku mne."], ["", "Všetky."]]
+    }
+  },
+  { t: "text", mad: .6, lines: [
+    ["", "Hrnček na stole sa stále parí. Ako ráno. Ako pred dvoma dňami. Ako vždy."],
+    ["", "V zásuvke je zložka. Na nej moje meno."],
+    ["", "GAŠPAR ——\nPacient č. 12", "slow"],
+    ["", "Strava: vlastná.\nPacient začína rozlišovať chuť."],
+    ["", "Pozn.: Rodina informovaná o úmrtí.\nPohreb 14. 3. Zúčastnila sa matka.", "heart"],
+    ["", "Čítam to znova. A znova."],
+    ["", "Vlastná."],
+    ["", "Mama stála nad prázdnou rakvou a plakala. A ja som v tom čase sedel tu a jedol to, čo zo mňa vyšlo."],
+    ["", "A bolo mi to teplé."],
+    ["", "Pod tým je ešte jeden riadok. Iným písmom."],
+    ["", "Mojím písmom."],
+    ["", "„Ďakujem za jedlo.“", "slow"],
+    ["", "Nepamätám sa, že by som to písal."],
+    ["Sestra", "Už si to našiel?", "sting"],
+    ["", "Stojí vo dverách. Neviem, ako dlho."],
+    ["Sestra", "Dobre. Aspoň to už nemusíme skrývať."],
+    ["", "...", "black"]
+  ]},
+  { t: "text", mad: .75, dark: 1, lines: [
+    ["", "Ráno ma už nebudí hlas. Budí ma lyžica v ústach."],
+    ["", "Sestra sedí na mojej posteli. Na kolenách má môj nočník."],
+    ["", "Pred mojimi očami z neho naberá do misky. Pomaly. Starostlivo. Ako keď sa varí pre dieťa."],
+    ["Sestra", "Vidíš? Žiadne tajomstvá. Žiadne klinčeky."],
+    ["Gašpo", "Prečo."],
+    ["Sestra", "Pretože čo z teba vyjde, patrí tebe. Pre tvoje dobro."],
+    ["", "Chcem pľuť. Ústa ma neposlúchnu. Hltám.", "shake"],
+    ["?", "Hltáš tak pekne."],
+    ["", "Už neviem, ktoré hlasy sú vonku a ktoré vo mne."],
+    ["", "Odišla. Dvere nechala otvorené."],
+    ["", "Naschvál. Viem, že naschvál."],
+    ["", "Aj tak pôjdem."]
+  ]},
+  { t: "walk", mad: .82, fog: 5.5, figure: true, start: [2.5, 2.5, Math.PI / 2], goal: "exit",
+    hint: "von",
+    side: {
+      cell: [["", "Nie. Nie späť."]],
+      door7: [["", "Zo sedmičky ide pach. Už si ho ani nevšímam."], ["", "To ma desí viac než ten pach."]],
+      jedalen: [["", "Prestreté pre jedného. Miska sa parí."], ["", "Počká."]],
+      nurse: [["", "Hrnček. Para. Nikto."]]
+    }
+  },
+  { t: "text", mad: .86, lines: [
+    ["", "Dvere povolia. Neboli zamknuté. Nikdy neboli."],
+    ["", "Za nimi je chodba."],
+    ["", "Tá istá chodba. Tá istá biela.", "sting"],
+    ["", "Za mnou je moja izba. Posteľ je ustlaná. Nočník je čistý."],
+    ["?", "Kam ideš, Gašpo?"],
+    ["Gašpo", "Von."],
+    ["?", "Von nie je nič. Pohreb už bol."]
+  ]},
+  { t: "walk", mad: .95, fog: 4.2, figure: true, sealExit: true, start: [2.5, 2.5, Math.PI / 2], goal: "jedalen",
+    hint: "musíš jesť",
+    side: {
+      exit: [["", "Dvere tu už nie sú. Je tu len stena."], ["", "Biela."]],
+      cell: [["", "V posteli niekto leží. Otočený k stene. Má moje vlasy."]],
+      door7: [["", "Ticho. Už nedýcha."]],
+      nurse: [["?", "Už je čas."]]
+    }
+  },
+  { t: "text", mad: 1, lines: [
+    ["", "Sadnem si. Nikto ma nemusí nútiť."],
+    ["", "Dnes to na tanieri nie je ani v polievke. Žiadne klinčeky. Nič to neprekrýva."],
+    ["", "Už to nemusia skrývať."],
+    ["", "Pozriem sa na sestru."],
+    ["Gašpo", "Prosím."],
+    ["Gašpo", "Prosím vás, pustite ma.", "slow"],
+    ["", "Plačem. Neplakal som od detstva. Slzy mi kvapkajú do taniera."],
+    ["Gašpo", "Ja chcem ísť domov. Chcem za mamou. Budem dobrý. Prosím. Prosím vás. Prosím."],
+    ["Sestra", "Ale Gašpo. Veď ty si doma."],
+    ["Gašpo", "Prosím...", "shake"],
+    ["", "Sadne si vedľa mňa. Pohladí ma po vlasoch. Jemne. Ako mama."],
+    ["", "Potom mi do ruky vloží lyžicu a ovinie moje prsty okolo nej."],
+    ["Sestra", "Jedz. Kým je to teplé."],
+    ["", "Plačem. Prosím. Jem."],
+    ["", "Plačem a jem.", "slow"],
+    ["", "Ona sa usmieva."],
+    ["", "...", "black"]
+  ]},
+  { t: "text", mad: 1, dark: 1, doc: true, lines: [
+    ["", "Pacient č. 12 — žiadosť o prepustenie.\nZamietnutá."],
+    ["", "Pacient počas jedla plače.\nBez vplyvu na príjem stravy."],
+    ["", "Strava: pokračovať. Vlastná."],
+    ["", "Žiadosť o prepustenie č. 214 — zamietnutá.\nŽiadosť o prepustenie č. 215 — zamietnutá."],
+    ["", "Ďalšie hodnotenie: neplánuje sa."]
+  ]},
+  { t: "end" }
+];
+
+/* =====================================================================
+   MAPA   # stena · 2 dvere · 7 dvere č.7 · 3 východ · . podlaha
+   ===================================================================== */
+const MAP0 = [
+  "######################",
+  "#....#################",
+  "#....#################",
+  "#....#################",
+  "##.###2#2#2#2#2#2#2###",
+  "#....................3",
+  "###.##2#2#2#7#2#2##.##",
+  "#.....############...#",
+  "#.....############...#",
+  "#.....############...#",
+  "######################"
+];
+let MAP = MAP0.map(r => r.split(""));
+const TRIG = { cell: [1.6, 1.6], door7: [12.5, 5.5], exit: [20.5, 5.5], nurse: [2.5, 8.5], jedalen: [19.5, 8.5] };
+const WHISPERS = ["jedz", "pre tvoje dobro", "Gašpo", "nejedz", "je to tvoje", "počuješ ma?", "ešte trochu",
+  "si hladný", "nikto ťa nehľadá", "mama plakala", "ďakujem za jedlo", "hltáš tak pekne", "už si to našiel?", "dobrú chuť", "všetko", "kým je to teplé", "pusti ma"];
+
+/* =====================================================================
+   TEXTÚRY (generované)
+   ===================================================================== */
+function mk(w, h, f) { const c = document.createElement("canvas"); c.width = w; c.height = h; f(c.getContext("2d"), w, h); return c; }
+function rnd(a, b) { return a + Math.random() * (b - a); }
+function baseWall(g) {
+  g.fillStyle = "#cdc8b8"; g.fillRect(0, 0, 64, 64);
+  g.fillStyle = "#8d9584"; g.fillRect(0, 38, 64, 26);
+  g.fillStyle = "#6c705f"; g.fillRect(0, 37, 64, 2);
+  g.fillStyle = "rgba(0,0,0,.07)";
+  for (let y = 0; y < 38; y += 12) g.fillRect(0, y, 64, 1);
+  for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? "60,50,30" : "255,255,240"},${rnd(.03, .12)})`; g.fillRect(rnd(0, 64) | 0, rnd(0, 64) | 0, 1, 1); }
+  for (let i = 0; i < 5; i++) { const x = rnd(0, 64) | 0, l = rnd(6, 30); g.fillStyle = `rgba(90,70,40,${rnd(.05, .18)})`; g.fillRect(x, 0, 1, l); }
+}
+const TEX = {
+  wall: mk(64, 64, g => baseWall(g)),
+  door: mk(64, 64, g => {
+    baseWall(g);
+    g.fillStyle = "#5f675c"; g.fillRect(14, 6, 36, 58);
+    g.fillStyle = "#4a5148"; g.fillRect(14, 6, 36, 2); g.fillRect(14, 6, 2, 58); g.fillRect(48, 6, 2, 58);
+    g.fillStyle = "#0b0b0a"; g.fillRect(26, 14, 12, 10);
+    g.fillStyle = "#555"; for (let x = 28; x < 38; x += 3) g.fillRect(x, 14, 1, 10);
+    g.fillStyle = "#9a9a8a"; g.fillRect(43, 36, 4, 2);
+  }),
+  door7: null, exit: null, jedz: null,
+  fig: mk(32, 64, g => {
+    g.fillStyle = "rgba(4,3,3,.96)";
+    g.beginPath(); g.ellipse(16, 11, 4.5, 6, 0, 0, 7); g.fill();
+    g.fillRect(14, 16, 4, 4);
+    g.beginPath(); g.moveTo(9, 20); g.lineTo(23, 20); g.lineTo(26, 64); g.lineTo(6, 64); g.fill();
+    g.fillRect(5, 21, 3, 30); g.fillRect(24, 21, 3, 32);
+    g.fillStyle = "rgba(225,220,200,.85)"; g.fillRect(13, 10, 2, 1); g.fillRect(17, 10, 2, 1);
+  })
+};
+TEX.door7 = mk(64, 64, g => {
+  g.drawImage(TEX.door, 0, 0);
+  g.strokeStyle = "rgba(70,20,15,.6)";
+  for (let i = 0; i < 14; i++) { g.beginPath(); const x = rnd(16, 46), y = rnd(30, 60); g.moveTo(x, y); g.lineTo(x + rnd(-2, 2), y - rnd(6, 16)); g.stroke(); }
+  g.fillStyle = "#d8d2c0"; g.font = "bold 9px monospace"; g.fillText("7", 29, 34);
+});
+TEX.exit = mk(64, 64, g => {
+  baseWall(g);
+  g.fillStyle = "#3f443d"; g.fillRect(10, 10, 44, 54);
+  g.fillStyle = "#2b2f2a"; g.fillRect(31, 10, 2, 54);
+  g.fillStyle = "#2c6b3a"; g.fillRect(20, 2, 24, 6);
+  g.fillStyle = "#cfe8cf"; g.font = "5px sans-serif"; g.fillText("VÝCHOD", 23, 7);
+});
+TEX.jedz = mk(64, 64, g => {
+  baseWall(g);
+  g.fillStyle = "rgba(90,25,15,.7)"; g.font = "italic 9px serif";
+  for (let i = 0; i < 6; i++) g.fillText("jedz", rnd(0, 44), rnd(8, 62));
+});
+function texFor(ch, x, y, m) {
+  if (ch === "2") return TEX.door;
+  if (ch === "7") return TEX.door7;
+  if (ch === "3") return TEX.exit;
+  if (m > .45 && ((x * 73 + y * 151) % 100) / 100 < (m - .4) * .6) return TEX.jedz;
+  return TEX.wall;
+}
+
+/* =====================================================================
+   ZVUK
+   ===================================================================== */
+let AC, master, disG, buzzG, droneG, noiseBuf;
+function initAudio() {
+  AC = new (window.AudioContext || window.webkitAudioContext)();
+  master = AC.createGain(); master.gain.value = .9; master.connect(AC.destination);
+  const lp = AC.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 240; lp.connect(master);
+  droneG = AC.createGain(); droneG.gain.value = .05; droneG.connect(lp);
+  [55, 55.35, 82.4].forEach(f => { const o = AC.createOscillator(); o.type = "sawtooth"; o.frequency.value = f; o.connect(droneG); o.start(); });
+  disG = AC.createGain(); disG.gain.value = 0; disG.connect(lp);
+  [58.27, 77.8].forEach(f => { const o = AC.createOscillator(); o.type = "sawtooth"; o.frequency.value = f; o.connect(disG); o.start(); });
+  buzzG = AC.createGain(); buzzG.gain.value = .006; buzzG.connect(master);
+  const b = AC.createOscillator(); b.type = "square"; b.frequency.value = 100;
+  const bf = AC.createBiquadFilter(); bf.type = "bandpass"; bf.frequency.value = 1300; bf.Q.value = 6;
+  b.connect(bf); bf.connect(buzzG); b.start();
+  noiseBuf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate);
+  const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+}
+function noise(dur, type, freq, q, gain, delay = 0, sweepTo) {
+  if (!AC) return;
+  const t = AC.currentTime + delay, s = AC.createBufferSource(); s.buffer = noiseBuf;
+  const f = AC.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(freq, t); f.Q.value = q;
+  if (sweepTo) f.frequency.exponentialRampToValueAtTime(sweepTo, t + dur);
+  const g = AC.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + dur * .15);
+  g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random()); s.stop(t + dur + .05);
+}
+function tone(f1, f2, dur, type, gain, delay = 0) {
+  if (!AC) return;
+  const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + .05);
+}
+const sfx = {
+  step: (v = 1, d = 0) => noise(.09, "lowpass", 260 + Math.random() * 140, 1, .32 * v, d),
+  whisper: () => noise(1.4, "bandpass", 2600, 3, .07, 0, 700),
+  heart: () => { tone(60, 38, .18, "sine", .5); tone(60, 38, .18, "sine", .35, .24); },
+  sting: () => { tone(48, 22, 3, "sine", .6); noise(2.5, "bandpass", 1900, 8, .05, 0, 2400); tone(1750, 1690, 2.2, "sawtooth", .015); },
+  click: () => noise(.03, "highpass", 3000, 1, .03),
+  knock: () => { for (let i = 0; i < 3; i++) noise(.08, "lowpass", 180, 2, .5, i * .32); }
+};
+function setAudioMad(m) {
+  if (!AC) return;
+  disG.gain.setTargetAtTime(m * .06, AC.currentTime, 2);
+  droneG.gain.setTargetAtTime(.04 + m * .03, AC.currentTime, 2);
+}
+
+/* =====================================================================
+   STAV
+   ===================================================================== */
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+const W = 320, H = 200, Z = new Float32Array(W);
+const $ = id => document.getElementById(id);
+const P = { x: 2.5, y: 2.5, a: Math.PI / 2 };
+const keys = {};
+let step = -1, cur = null, mode = "title", mad = 0, fog = 9, night = false;
+let li = 0, typing = false, full = "", shown = 0, typeTimer = 0, lastAdv = 0;
+let sideQueue = null, usedSide = {}, near = null;
+let stepAcc = 0, wasMoving = false, whisperT = 8, heartT = 0, flickT = 0, T = 0;
+const fig = { on: false, x: 0, y: 0, seen: 0, next: 10 };
+
+function nextStep() {
+  step++; cur = STORY[step]; li = 0;
+  if (cur.mad !== undefined) { mad = cur.mad; setAudioMad(mad); }
+  $("tint").style.opacity = (mad * .38).toFixed(2);
+  cv.style.filter = `saturate(${1 - mad * .55}) contrast(${1 + mad * .25}) brightness(${night ? .8 : 1})`;
+  if (cur.t === "text") {
+    mode = "text"; $("prompt").style.display = "none"; $("hint").style.opacity = 0;
+    $("shade").style.opacity = cur.dark ? 1 : .84;
+    $("txt").className = cur.doc ? "doc" : "";
+    $("box").style.display = "block"; showLine();
+  } else if (cur.t === "walk") {
+    mode = "walk"; usedSide = {}; fig.on = false; fig.next = 6 + Math.random() * 6;
+    MAP = MAP0.map(r => r.split(""));
+    if (cur.sealExit) MAP[5][21] = "#";
+    P.x = cur.start[0]; P.y = cur.start[1]; P.a = cur.start[2];
+    fog = cur.fog; night = !!cur.night;
+    cv.style.filter = `saturate(${1 - mad * .55}) contrast(${1 + mad * .25}) brightness(${night ? .75 : 1})`;
+    $("box").style.display = "none"; $("shade").style.opacity = 0;
+    $("hint").textContent = cur.hint; $("hint").style.opacity = 1;
+  } else if (cur.t === "end") {
+    ending();
+  }
+}
+
+/* ----- text ----- */
+function pick(a) { return a[Math.random() * a.length | 0]; }
+function label(w) {
+  if (w === "") return "";
+  if (w === "?") return pick(["—", "?", "", "…", "S—", "—"]);
+  if (w === "Sestra" && Math.random() < mad * .55) return pick(["—", "?", "Ses—"]);
+  if (w === "Gašpo" && Math.random() < mad * .45) return pick(["Gašpo?", "—", "my"]);
+  return w;
+}
+function corrupt(s, w) {
+  if (mad < .5 || w === "") return s;
+  return s.split(" ").map(x => Math.random() < (mad - .45) * .3 ? x + " " + x.toLowerCase() : x).join(" ");
+}
+function lines() { return sideQueue || cur.lines; }
+function showLine() {
+  const [w, s, fx] = lines()[li];
+  $("who").textContent = label(w);
+  $("txt").className = cur && cur.doc && !sideQueue ? "doc" : (w === "" ? "inner" : "");
+  full = corrupt(s, w); shown = 0; typing = true; typeTimer = 0;
+  $("txt").textContent = "";
+  $("txt").dataset.speed = fx === "slow" ? 75 : 30;
+  if (fx === "sting") { sfx.sting(); flash(.55); }
+  if (fx === "heart") sfx.heart();
+  if (fx === "red") flash(.4);
+  if (fx === "shake") { $("box").classList.remove("shake"); void $("box").offsetWidth; $("box").classList.add("shake"); sfx.knock(); }
+  if (fx === "black") $("shade").style.opacity = 1;
+  if (w === "?" && Math.random() < .5) sfx.whisper();
+}
+function flash(a) { $("flash").style.transition = "none"; $("flash").style.opacity = a; requestAnimationFrame(() => { $("flash").style.transition = "opacity 1.4s"; $("flash").style.opacity = 0; }); }
+function advance() {
+  const now = performance.now(); if (now - lastAdv < 220) return; lastAdv = now;
+  if (typing) { shown = full.length; $("txt").textContent = full; typing = false; return; }
+  sfx.click(); li++;
+  if (li >= lines().length) {
+    if (sideQueue) { sideQueue = null; mode = "walk"; $("box").style.display = "none"; $("shade").style.opacity = 0; $("hint").style.opacity = 1; return; }
+    nextStep(); return;
+  }
+  showLine();
+}
+function openSide(arr) {
+  sideQueue = arr; li = 0; mode = "text";
+  $("prompt").style.display = "none"; $("hint").style.opacity = 0;
+  $("shade").style.opacity = .7; $("box").style.display = "block"; showLine();
+}
+
+/* ----- ending ----- */
+function ending() {
+  mode = "end"; $("box").style.display = "none"; $("shade").style.opacity = 1;
+  $("end").style.display = "flex";
+  if (AC) { droneG.gain.setTargetAtTime(.012, AC.currentTime, 3); disG.gain.setTargetAtTime(0, AC.currentTime, 3); }
+  setTimeout(() => { $("e1").style.opacity = 1; sfx.whisper(); }, 1500);
+  setTimeout(() => { $("e2").style.opacity = 1; sfx.heart(); }, 6000);
+  setTimeout(() => { $("e3").style.opacity = 1; if (AC) buzzG.gain.setTargetAtTime(0, AC.currentTime, 4); }, 11000);
+}
+
+/* =====================================================================
+   VSTUP
+   ===================================================================== */
+$("title").addEventListener("click", () => {
+  try { initAudio(); if (AC.state === "suspended") AC.resume(); } catch (err) { AC = null; } $("title").style.display = "none"; nextStep();
+});
+addEventListener("keydown", e => {
+  keys[e.code] = true;
+  if (mode === "text" && ["Space", "Enter", "KeyE"].includes(e.code)) { e.preventDefault(); advance(); }
+  else if (mode === "walk" && e.code === "KeyE" && near) interact(near);
+});
+addEventListener("keyup", e => keys[e.code] = false);
+addEventListener("mousedown", () => {
+  if (mode === "text") advance();
+  else if (mode === "walk" && document.pointerLockElement !== cv && cv.requestPointerLock) {
+    try { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (err) {}
+  }
+});
+addEventListener("mousemove", e => {
+  if (mode !== "walk") return;
+  if (document.pointerLockElement === cv) P.a += e.movementX * .0022;
+  else if (e.buttons & 1) P.a += e.movementX * .004; // ak zámok kurzora nejde: ťahaj myšou
+});
+
+function interact(name) {
+  if (name === cur.goal) { nextStep(); return; }
+  const s = cur.side && cur.side[name];
+  if (!s) return;
+  if (usedSide[name]) { openSide([["", pick(["Nič.", "Už som tu bol.", "Ticho.", "Bolo to tu vždy?"])]]); return; }
+  usedSide[name] = true; openSide(s);
+}
+
+/* =====================================================================
+   HRA
+   ===================================================================== */
+const tile = (x, y) => (MAP[y] && MAP[y][x]) || "#";
+const free = (x, y) => tile(Math.floor(x), Math.floor(y)) === ".";
+function update(dt) {
+  T += dt;
+  if (mode !== "walk") return;
+  const sp = 1.55 * (1 - mad * .25) * dt, ca = Math.cos(P.a), sa = Math.sin(P.a);
+  let mx = 0, my = 0;
+  if (keys.KeyW) { mx += ca; my += sa; }
+  if (keys.KeyS) { mx -= ca; my -= sa; }
+  if (keys.KeyA) { mx += sa; my -= ca; }
+  if (keys.KeyD) { mx -= sa; my += ca; }
+  if (keys.ArrowLeft) P.a -= 1.9 * dt;
+  if (keys.ArrowRight) P.a += 1.9 * dt;
+  if (keys.ArrowUp) { mx += ca; my += sa; }
+  if (keys.ArrowDown) { mx -= ca; my -= sa; }
+  const len = Math.hypot(mx, my), moving = len > 0;
+  if (moving) {
+    mx = mx / len * sp; my = my / len * sp; const r = .22;
+    if (free(P.x + mx + Math.sign(mx) * r, P.y)) P.x += mx;
+    if (free(P.x, P.y + my + Math.sign(my) * r)) P.y += my;
+    stepAcc += sp; if (stepAcc > .62) { stepAcc = 0; sfx.step(); }
+  } else if (wasMoving && mad > .25) {
+    // niekto za tebou spraví ešte dva kroky
+    sfx.step(.45, .38); sfx.step(.35, .9);
+  }
+  wasMoving = moving;
+
+  // interakcie
+  near = null;
+  for (const k in TRIG) if (Math.hypot(P.x - TRIG[k][0], P.y - TRIG[k][1]) < .95 && (k === cur.goal || (cur.side && cur.side[k]))) near = k;
+  $("prompt").style.display = near ? "block" : "none";
+  $("prompt").textContent = near === cur.goal ? "[ E ]" : "[ e ]";
+
+  // šepoty
+  whisperT -= dt;
+  if (whisperT < 0 && mad > .2) {
+    whisperT = rnd(14, 24) - mad * 8;
+    const d = document.createElement("div"); d.className = "whisper"; d.textContent = pick(WHISPERS);
+    d.style.left = rnd(12, 78) + "%"; d.style.top = rnd(18, 72) + "%"; document.body.appendChild(d);
+    requestAnimationFrame(() => { d.style.color = `rgba(210,200,190,${.12 + mad * .25})`; d.style.transform = "translateY(-10px)"; });
+    setTimeout(() => d.style.color = "rgba(210,200,190,0)", 1800); setTimeout(() => d.remove(), 3600);
+    sfx.whisper();
+  }
+  // srdce
+  if (mad > .45) { heartT -= dt; if (heartT < 0) { heartT = 1.5 - mad * .6; sfx.heart(); } }
+  // blikanie svetla
+  if (Math.random() < .003 + mad * .01) flickT = rnd(.04, .14);
+  if (flickT > 0) flickT -= dt;
+  if (AC) buzzG.gain.value = flickT > 0 ? .02 : .006;
+
+  // postava na konci chodby
+  if (cur.figure) {
+    if (!fig.on) {
+      fig.next -= dt;
+      if (fig.next < 0) {
+        const cands = [];
+        for (let x = 1; x < 21; x++) { const d = Math.abs(x + .5 - P.x); if (Math.abs(P.y - 5.5) < 1 && d > 3.8 && d < fog + .3) cands.push(x); }
+        if (cands.length) { fig.on = true; fig.x = pick(cands) + .5; fig.y = 5.5; fig.seen = 0; fig.next = rnd(14, 24); }
+        else fig.next = 1;
+      }
+    } else {
+      const dist = Math.hypot(fig.x - P.x, fig.y - P.y);
+      if (fig.vis) fig.seen += dt;
+      if (dist < 3.2 || fig.seen > 1.6) { fig.on = false; sfx.heart(); if (dist < 3.2) flash(.35); }
+    }
+  }
+}
+
+function render() {
+  const m = mad, hor = H / 2 + (wasMoving ? Math.sin(T * 7) * 1.6 : 0);
+  const breath = Math.sin(T * 1.2) * .035 * m;
+  const ca = Math.cos(P.a), sa = Math.sin(P.a), plX = -sa * .66, plY = ca * .66;
+  const dark = flickT > 0 ? .55 : 0;
+
+  // strop a podlaha
+  let g = ctx.createLinearGradient(0, 0, 0, hor);
+  g.addColorStop(0, night ? "#0b0b0a" : "#3a3933"); g.addColorStop(1, "#000");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, hor);
+  g = ctx.createLinearGradient(0, hor, 0, H);
+  g.addColorStop(0, "#000"); g.addColorStop(1, night ? "#151410" : "#3d3a30");
+  ctx.fillStyle = g; ctx.fillRect(0, hor, W, H - hor);
+
+  for (let x = 0; x < W; x++) {
+    const cam = 2 * x / W - 1, rx = ca + plX * cam, ry = sa + plY * cam;
+    let mx = P.x | 0, my = P.y | 0;
+    const ddx = Math.abs(1 / rx), ddy = Math.abs(1 / ry);
+    let sx, sy, sdx, sdy, side = 0, ch = "#";
+    if (rx < 0) { sx = -1; sdx = (P.x - mx) * ddx; } else { sx = 1; sdx = (mx + 1 - P.x) * ddx; }
+    if (ry < 0) { sy = -1; sdy = (P.y - my) * ddy; } else { sy = 1; sdy = (my + 1 - P.y) * ddy; }
+    for (let i = 0; i < 64; i++) {
+      if (sdx < sdy) { sdx += ddx; mx += sx; side = 0; } else { sdy += ddy; my += sy; side = 1; }
+      ch = tile(mx, my); if (ch !== ".") break;
+    }
+    const dist = side === 0 ? sdx - ddx : sdy - ddy;
+    let wx = side === 0 ? P.y + dist * ry : P.x + dist * rx; wx -= Math.floor(wx);
+    let tx = (wx * 64) | 0; if (side === 0 && rx < 0) tx = 63 - tx; if (side === 1 && ry > 0) tx = 63 - tx;
+    const lh = H / dist * (1 + breath * Math.sin(x * .05 + T)), top = hor - lh / 2;
+    ctx.drawImage(texFor(ch, mx, my, m), tx, 0, 1, 64, x, top, 1, lh);
+    const a = Math.min(.98, dist / fog + (side ? .12 : 0) + dark);
+    ctx.fillStyle = `rgba(0,0,0,${a})`; ctx.fillRect(x, top, 1, lh);
+    Z[x] = dist;
+  }
+
+  // postava
+  fig.vis = false;
+  if (fig.on) {
+    const dx = fig.x - P.x, dy = fig.y - P.y, inv = 1 / (plX * sa - ca * plY);
+    const tX = inv * (sa * dx - ca * dy), tY = inv * (-plY * dx + plX * dy);
+    if (tY > .2) {
+      const sxp = W / 2 * (1 + tX / tY), h = H / tY * 1.08, w = h * .42, x0 = sxp - w / 2, top = hor - h * .52;
+      for (let x = Math.max(0, x0 | 0); x < Math.min(W, x0 + w); x++) {
+        if (Z[x] < tY) continue;
+        fig.vis = true;
+        ctx.drawImage(TEX.fig, ((x - x0) / w * 32) | 0, 0, 1, 64, x, top, 1, h);
+      }
+    }
+  }
+
+  // zrno
+  const n = 250 + m * 900;
+  for (let i = 0; i < n; i++) {
+    ctx.fillStyle = Math.random() < .5 ? `rgba(0,0,0,${.25 + m * .3})` : `rgba(255,250,235,${.04 + m * .05})`;
+    ctx.fillRect(Math.random() * W | 0, Math.random() * H | 0, 1, 1);
+  }
+  // deformácia pri šialenstve
+  cv.style.transform = m > .4 ? `scale(${1.02 + Math.sin(T * .5) * .01 * m}) rotate(${Math.sin(T * .37) * m * .7}deg)` : "";
+}
+
+/* typewriter + slučka */
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (typing) {
+    typeTimer += dt * 1000; const spd = +$("txt").dataset.speed || 30;
+    while (typeTimer > spd && shown < full.length) {
+      typeTimer -= spd; shown++;
+      $("txt").textContent = full.slice(0, shown) + (mad > .6 && Math.random() < .1 ? pick(["█", "▓", "j"]) : "");
+    }
+    if (shown >= full.length) { typing = false; $("txt").textContent = full; }
+  }
+  update(dt);
+  if (mode === "walk" || mode === "text") render();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
