@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Megahry</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: "Courier New", monospace;
+      background: #0d0d14;
+      color: #eee;
+      text-align: center;
+    }
+    h1 {
+      font-size: 3rem;
+      color: #ff3b5c;
+      text-shadow: 3px 3px 0 #000;
+      margin: 40px 0 10px;
+    }
+    .hry {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+      justify-content: center;
+      padding: 30px;
+    }
+    .hra {
+      background: #1c1c2b;
+      border: 3px solid #ff3b5c;
+      width: 220px;
+      padding: 20px;
+      text-decoration: none;
+      color: #eee;
+      transition: transform 0.15s;
+    }
+    .hra:hover { transform: scale(1.05); }
+    .hra h2 { margin: 0 0 8px; color: #ffd23b; }
+  </style>
+</head>
+<body>
+  <h1>MEGAHRY</h1>
+  <p>Naše hry – hraj priamo v prehliadači</p>
+
+  <div class="hry">
+    <a class="hra" href="hry/wall-of-flesh/">
+      <h2>Wall of Flesh</h2>
+      <p>Top-down survival</p>
+    </a>
+    <a class="hra" href="hry/hra2/">
+      <h2>Hra 2</h2>
+      <p>Popis hry</p>
+    </a>
+  </div>
+</body>
+</html>
