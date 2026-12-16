@@ -677,5 +677,15 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 </script>
+<script src="../mobil.js"></script>
+<script>
+/* ---------- mobilné ovládanie ---------- */
+Mobil.init({
+  active: () => mode === "walk",
+  landscape: true,
+  look: dx => { P.a += dx * 0.006; },
+  buttons: [ { t: "E", code: "KeyE", big: true } ]
+});
+</script>
 </body>
 </html>
