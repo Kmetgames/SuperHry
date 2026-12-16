@@ -766,8 +766,8 @@ function update(dt){
   let c=1+0.35*ramp(30,75)+0.8*ramp(100,180)+0.6*ramp(300,600);
   // regular spawns ease off while a boss is up, so boss waves aren't a spike on top of a full horde
   if(bossList.some(b=>!b.dead))c*=0.65;
-  // co-op: only slightly more enemies at first, more as the run goes on. the bruised wall and the open hole push harder
-  const cc=c*(1+(PL.length-1)*(0.12+0.2*ramp(240,540)+(bruised?0.15:0)))*(holeOpen?1.4:bruised?1.15:1)*D().spawn;let n=Math.floor(cc)+(Math.random()<cc%1?1:0);for(let i=0;i<n;i++)spawnRandom();}
+  // solo easy spawns 20% fewer enemies on top of easy's own cut. co-op: only slightly more enemies at first, more as the run goes on. the bruised wall and the open hole push harder
+  const cc=c*(1+(PL.length-1)*(0.12+0.2*ramp(240,540)+(bruised?0.15:0)))*(holeOpen?1.4:bruised?1.15:1)*D().spawn*(curDiff===0&&PL.length===1?0.8:1);let n=Math.floor(cc)+(Math.random()<cc%1?1:0);for(let i=0;i<n;i++)spawnRandom();}
  if(bossList.length&&bossList.every(b=>b.dead)){if(bossList.length>=2)run.double=true;bossList=[];bossT=100;}
  if(!bossList.length){bossT-=dt;if(bossT<=0)spawnWave();}
  if(holeOpen){escT+=dt;if(escT>ESC_GRACE){if(escT-dt<=ESC_GRACE){addShake(14);sfx.boom();flo(CX,CY-34,'THE WARDENS AWAKEN','#ff3040',2);flo(CX,CY-14,'THEY ONLY GET STRONGER. LEAVE NOW!','#ffb0b0',1);flo(CX,CY+6,'EACH ONE HITS HARDER THAN THE LAST','#ff6a7a',1);}
@@ -1165,6 +1165,7 @@ function render(){
  }
  ctx.restore();
  if(playing)hud();
+ if(state==='menu'&&!wasMenu)pickTip();wasMenu=state==='menu';
  if(state==='menu')menu();
  else if(state==='about')about();
  else if(state==='solo')soloScreen();
@@ -1203,7 +1204,6 @@ function hud(){P=ME;
    if(f>=1){const need=!(run.heart&&run.maw&&run.spine)?'BEAT ALL 3 BOSSES TO BRUISE IT':'BEAT A DOUBLE BOSS WAVE TO BRUISE IT';if(((T*2)|0)%2)txt(need,101,y,1,'#c080e0');}}
   else if(!holeOpen){txt('BREACH',5,y,1,'#ffe060');ctx.fillStyle='#000';ctx.fillRect(33,y,72,5);ctx.fillStyle='#e0c040';ctx.fillRect(34,y+1,Math.round(70*clamp(breach/breachMax(),0,1)),3);txt('SHOOT THE GLOWING SCAR',109,y,1,'#a89040');}
   else{const left=Math.ceil(ESC_GRACE-escT);if(left>0)txt('ESCAPE! WARDENS AWAKEN IN '+left,5,y,1,left<=10&&((T*4)|0)%2?'#ff4050':'#fff4c0');else if(((T*4)|0)%2)txt('THE WARDENS HUNT YOU. ESCAPE NOW!',5,y,1,'#ff4050');}}
- {const d=D(),tw=strW(String(Math.floor(gameT/60))+':00',2);txt(d.name,CX+tw/2+5,10,1,d.col);}
  const near=ME.st==='alive'&&ed(P.x,P.y)>wall.R-16;if(near&&((T*6)|0)%2){ctx.fillStyle='rgba(255,30,50,.25)';ctx.fillRect(0,0,W,2);ctx.fillRect(0,H-2,W,2);ctx.fillRect(0,0,2,H);ctx.fillRect(W-2,0,2,H);}
  if(toasts.length){const t=toasts[0],ty=alive.length>1?20+alive.length*8:34;const w=strW(t.s,1)+12;ctx.fillStyle='rgba(0,0,0,.8)';ctx.fillRect(CX-w/2|0,ty,w,11);ctx.fillStyle='#ffcf5a';ctx.fillRect(CX-w/2|0,ty,w,1);ctx.fillRect(CX-w/2|0,ty+10,w,1);txt(t.s,CX,ty+3,1,'#ffcf5a','center');}
  if(PL.length>1){let i=0;for(const p of PL){if(p===ME)continue;const y=35+i*8,x=W-5,col=PCOL[p.id%4].c;i++;
@@ -1213,11 +1213,15 @@ function hud(){P=ME;
    else if(ME.st==='out'){txt('YOU ESCAPED!',CX,CY+30,2,'#fff4c0','center');txt('WAITING FOR THE REST OF YOUR TEAM',CX,CY+48,1,'#ffc2b0','center');}}}
  if(touchMode&&state==='play'){const x=W-20,y=H-26;ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillRect(x,y,14,13);ctx.fillStyle='#ffc2b0';ctx.fillRect(x+4,y+3,2,7);ctx.fillRect(x+8,y+3,2,7);}
 }
+const TIPS=['DASH THROUGH ENEMIES. YOU CAN NOT BE HURT MID-DASH','EVERY DROP OF BLOOD YOU PICK UP PUSHES THE WALL BACK','SHOOTING THE WALL PUSHES IT BACK TOO','THE MAW PULLS YOU IN. DASH TO BREAK FREE','RENDERS HIDE IN THE WALL. WATCH FOR THEIR RED EYES','BLIGHTERS LEAVE POISON CLOUDS. STAY OUT OF THE GREEN','EVERY BOSS KILL UNLOCKS A BOSS POWER','PRESS F TO TOGGLE AUTO FIRE','GRAB DROPPED HEARTS FAST. THEY ROT AWAY','A BRUISED WALL HAS A GLOWING SCAR. BREAK IT TO ESCAPE'];
+let tip='',tipEgg=false,wasMenu=false;
+// a new tip every time the main menu opens. very rarely, the room speaks instead
+function pickTip(){tipEgg=Math.random()<0.03;tip=tipEgg?(NET.name?'THE ROOM KNOWS YOUR NAME, '+NET.name+'.':'THE ROOM HAS BEEN WAITING FOR YOU.'):'TIP: '+TIPS[Math.random()*TIPS.length|0];}
 function menu(){
- ctx.fillStyle='rgba(8,2,4,.45)';ctx.fillRect(0,0,W,H);
+ if(!tip)pickTip(); ctx.fillStyle='rgba(8,2,4,.45)';ctx.fillRect(0,0,W,H);
  const bob=Math.round(Math.sin(T*2)*1.5);
  txt('WALL OF FLESH',CX,20+bob,4,'#ff4a55','center','#3a0610');
- txt('THE ROOM IS ALIVE. AND IT IS CLOSING IN.',CX,46,1,'#ffc2b0','center');
+ if(tipEgg){if(Math.random()>0.04)txt(tip,CX,46,1,'#ff3a45','center','#2a0008');}else txt(tip,CX,46,1,'#ffc2b0','center');
  if(NET.err&&T-NET.errT<8)txt(NET.err,CX,172,1,'#ff5060','center');else if(best>0)txt('BEST SCORE '+best,CX,172,1,'#ffcf5a','center');
 }
 // solo: choose how hard the run is
@@ -1232,10 +1236,8 @@ function soloScreen(){
 function mpScreen(){
  ctx.fillStyle='rgba(8,2,4,.85)';ctx.fillRect(10,6,W-20,H-12);
  txt('MULTIPLAYER',CX,12,3,'#ff4a55','center','#3a0610');
- txt('CO-OP FOR UP TO 4 PLAYERS - ALSO ACROSS DIFFERENT WIFI OR MOBILE DATA',CX,34,1,'#ffc2b0','center');
- txt('ONE PLAYER HOSTS, THE OTHERS JOIN WITH THE ROOM CODE',CX,43,1,'#ffc2b0','center');
- txt('YOUR NAME (CLICK TO CHANGE)',CX,59,1,'#d8c8c8','center');
- [['DIED? A TEAMMATE CAN REVIVE YOU: STAND NEXT TO THEM FOR 3 SECONDS',144],['OR WAIT 20 SECONDS AND YOU COME BACK BY YOURSELF WITH FULL HP',153],['IF THE WHOLE TEAM IS DOWN AT ONCE, THE RUN IS OVER',163]].forEach((l,i)=>txt(l[0],CX,l[1],1,i<2?'#9aff9a':'#ff8a90','center'));
+ txt('CO-OP FOR UP TO 4 PLAYERS',CX,40,1,'#ffc2b0','center');
+ txt('DOWN? A TEAMMATE CAN REVIVE YOU',CX,150,1,'#9aff9a','center');
  if(NET.err&&T-NET.errT<10)txt(NET.err,CX,178,1,'#ff5060','center');
 }
 function joinScreen(){
@@ -1268,7 +1270,7 @@ function lobbyScreen(){
   else txt(NET.roster.length>1?'PRESS START WHEN EVERYONE IS IN':'YOU CAN ALSO START ALONE',CX,166,1,'#d8c8c8','center');}
  if(NET.err&&T-NET.errT<10)txt(NET.err,CX,174,1,'#ff5060','center');
 }
-const LORE='YOU WOKE UP INSIDE SOMETHING THAT BREATHES. THE WALLS ARE WARM, WET AND HUNGRY, AND EVERY MINUTE THE ROOM GETS A LITTLE SMALLER. THE FLESH SENDS ITS CHILDREN TO WEAR YOU DOWN. SPILL THEIR BLOOD AND THE FLESH DRINKS IT INSTEAD OF YOU, AND PULLS BACK. NOBODY KNOWS HOW LONG IT HAS BEEN EATING. THE BONES IN ITS WALLS ARE OLDER THAN ANY CITY, AND SOME OF THEM STILL WEAR CLOTHES. DEEP INSIDE LIVE THREE ORGANS: A HEART, A MAW AND A SPINE. TEAR THEM OUT AND THE WHOLE ROOM FLINCHES. HURT IT ENOUGH AND IT BRUISES, AND A BRUISE CAN BE TORN OPEN. NOBODY HAS FOUND THE WAY OUT. MAYBE YOU WILL.';
+const LORE='NOBODY REMEMBERS WHEN THE ROOM FIRST OPENED ITS EYES. THE OLD STORIES SAY IT WAS ONCE A CHAPEL, BUILT OVER A WOUND IN THE EARTH THAT WOULD NOT CLOSE. THE PRIESTS FED IT TO KEEP IT QUIET: FIRST OFFERINGS, THEN THE SICK, THEN EACH OTHER. WHEN THE LAST OF THEM WAS GONE, IT GREW WALLS OF ITS OWN AND KEPT EATING. IT GREW A HEART TO BEAT, A MAW TO SWALLOW AND A SPINE TO HOLD ITSELF UP. THE BONES IN ITS WALLS ARE OLDER THAN ANY CITY, AND SOME OF THEM STILL WEAR CLOTHES. NOW YOU ARE INSIDE IT, AND IT IS HUNGRY AGAIN. SOMEWHERE BEYOND THE FLESH THERE IS COLD AIR AND A SKY. NOBODY WHO SAW IT EVER CAME BACK TO TELL.';
 const LORE_L=wrap(LORE,80);
 const hearts=n=>(n===1?'1/2 HEART':n%2?(n-1)/2+' 1/2 HEARTS':n/2+(n===2?' HEART':' HEARTS'));
 const BOSS_INFO=[
@@ -1309,9 +1311,8 @@ function equipCos(r){cosSel=r;const it=r.it;
 const LOCK_I=[14,17,31,27,31];
 function cosScreen(){
  ctx.fillStyle='rgba(8,2,4,.88)';ctx.fillRect(6,4,W-12,H-8);
- txt('DRESS UP SO YOUR TEAM CAN TELL YOU APART. EVERYONE IN CO-OP SEES YOUR LOOK',CX,26,1,'#ffc2b0','center');
  // preview: cycles through the four player colours, trail drifting from the feet
- const slot=((T/2.2)|0)%4,px=60,py=118;
+ const slot=((T/2.2)|0)%4,px=60,py=126;
  ctx.fillStyle='#16060a';ctx.fillRect(14,38,92,112);ctx.fillStyle='#5c0d1b';ctx.fillRect(14,38,92,1);ctx.fillRect(14,149,92,1);ctx.fillRect(14,38,1,112);ctx.fillRect(105,38,1,112);
  ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillRect(px-14,py+2,28,5);
  const tr=TRAIL_BY[myTrail()];
@@ -1319,8 +1320,6 @@ function cosScreen(){
  for(const p of cosParts){p.x+=p.vx/60;p.y+=p.vy/60;p.l-=1/60;}cosParts=cosParts.filter(p=>p.l>0&&p.x>16);
  for(const p of cosParts){ctx.fillStyle=p.c;ctx.fillRect(Math.round(p.x),Math.round(p.y),2,2);}
  const av=avatarCv(slot,myHat()),k=4,bob=Math.round(Math.sin(T*2.5));ctx.drawImage(av,px-av.width*k/2,py+4-av.height*k+bob,av.width*k,av.height*k);
- txt('P'+(slot+1)+' COLOUR',px,128,1,PCOL[slot].c,'center');
- txt(HAT_BY[myHat()].name,px,136,1,'#ffffff','center');txt(TRAIL_BY[myTrail()].name,px,143,1,'#c09090','center');
  txt('HATS',116,38,1,'#ff8a90');txt('TRAILS',116,92,1,'#ff8a90');
  const hov=touchMode?null:cosAt(mouse.x,mouse.y),show=hov||cosSel;
  for(const r of cosRects()){const it=r.it,ok=cosOk(it),eq=COS[r.kind]===it.id&&ok,h=hov===r||(hov&&hov.it===it);
