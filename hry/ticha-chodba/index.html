@@ -687,4 +687,18 @@ addEventListener('blur',()=>{for(const k in K)K[k]=false});
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){document.title=SK()?'ON JE V IZBE':'HE IS IN THE ROOM'}
  else{document.title=TITLE;if(mode==='play'&&!scare&&!msg){setTimeout(()=>{if(mode!=='play'||scare)return;sStatic(0.4,0.3);const p=freeNear(26,40);if(p)fx.shade={x:p.x,y:p.y,until:T+1800,stay:true};floorText(L2('WHERE WERE YOU?','KDE SI BOL?'));sWhisper(0,1.5)},400)}}});
+</script>
+<script src="../mobil.js"></script>
+<script>
+/* ---------- mobilné ovládanie ---------- */
+Mobil.init({
+ active:()=>mode==='play',
+ dirs:'arrows',
+ landscape:true,
+ buttons:[
+  {t:'E',code:'KeyE',big:true},
+  {t:'R',code:'KeyR',top:true,show:()=>mode==='end'},
+  {t:'SK/EN',code:'KeyL',top:true,show:()=>mode==='title'||mode==='insert'||mode==='boot'}
+ ]
+});
 </script></body></html>
