@@ -779,5 +779,32 @@ let last=performance.now();
   update(dt);renderer.render(scene,camera);requestAnimationFrame(loop);
 })(last);
   </script>
+<script src="../mobil.js"></script>
+<script>
+/* ===== MOBILNÉ OVLÁDANIE ===== */
+if(Mobil.zapnute){
+  legendOn=false;lastMode='';
+  const st=document.createElement('style');
+  st.textContent='#msg{font-size:48px}#prompt{bottom:auto;top:56px;font-size:16px}#stars{right:110px;font-size:20px}#map{width:90px;height:90px}#hud{font-size:13px}#bars{display:none}';
+  document.head.appendChild(st);
+  addEventListener('pointerdown',()=>{try{initAudio()}catch(e){}},{once:true});
+}
+Mobil.init({
+  active:()=>!P.dead,
+  landscape:true,
+  look:(dx,dy)=>{cy-=dx*.006;cp=clamp(cp+dy*.006,-.5,1.1)},
+  tap:()=>{fireBuf=.15},
+  buttons:[
+    {t:'🔫',big:true,fn:()=>{fire=true;fireBuf=.15},up:()=>{fire=false},show:on=>on&&!P.inCar},
+    {t:'Skok<br><small>brzda</small>',code:'Space',hold:true},
+    {t:'Šprint<br><small>dole</small>',code:'ShiftLeft',hold:true},
+    {t:'Auto<br><small>F</small>',code:'KeyF'},
+    {t:'Nabiť',code:'KeyR',show:on=>on&&!P.inCar&&!P.heli},
+    {t:'Zbraň',fn:()=>setW((P.w+1)%WEP.length),show:on=>on&&!P.inCar&&!P.heli},
+    {t:'Q',code:'KeyQ',hold:true,show:on=>on&&!!P.heli},
+    {t:'E',code:'KeyE',hold:true,show:on=>on&&!!P.heli}
+  ]
+});
+</script>
 </body>
 </html>
