@@ -4003,5 +4003,33 @@ addEventListener('mousemove', e => {
   P.pit = Math.max(-1.2, Math.min(1.2, P.pit - e.movementY * 0.0024));
 });
 </script>
+<script src="../mobil.js"></script>
+<script>
+// ============================================================================
+// MOBILNÉ OVLÁDANIE
+// ============================================================================
+Mobil.init({
+  active: () => started && !paused && !comicActive && (mode === 'day' || mode === 'lab'),
+  landscape: true,
+  topAt: 'right',
+  look: (dx, dy) => {
+    if (activeNote) return;
+    P.yaw -= dx * 0.0055;
+    P.pit = Math.max(-1.2, Math.min(1.2, P.pit - dy * 0.0055));
+  },
+  buttons: [
+    { t: 'E', code: 'KeyE', big: true },
+    { t: 'Skok', code: 'Space' },
+    { t: 'Beh', code: 'ControlLeft', hold: true },
+    { t: 'Krčiť', code: 'ShiftLeft', hold: 'toggle' },
+    { t: 'Fľaša', code: 'KeyQ' },
+    { t: '🔦', code: 'KeyG', top: true },
+    { t: '👁', code: 'KeyF', top: true },
+    { t: '📓', code: 'KeyJ', top: true },
+    { t: '⏸', code: 'KeyP', top: true },
+    { t: 'Znova', code: 'KeyR', top: true, show: () => started && mode === 'win' }
+  ]
+});
+</script>
 </body>
 </html>
