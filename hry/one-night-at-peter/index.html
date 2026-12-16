@@ -118,6 +118,31 @@
     }
     #boss-hp { width: 100%; height: 100%; background: #f00; transition: width 0.3s; }
     #boss-text { color: #fff; text-align: center; font-weight: bold; margin-top: -25px; }
+
+    /* MOBIL */
+    @media (max-width: 900px), (max-height: 520px) {
+        #title-screen { justify-content: flex-start; padding: 10px 0 20px; box-sizing: border-box; }
+        .glitch { font-size: 2.1em; margin: 6px 0 4px; }
+        .menu-container { gap: 14px; padding: 8px 14px; }
+        .info-box { font-size: 0.78em; padding: 12px; }
+        #menu-peter { width: 150px; }
+        #start-btn { font-size: 1.6em; margin: 4px 0 6px; padding: 8px 34px; order: 1; }
+        .glitch { order: 0; }
+        .menu-container { order: 2; }
+        #boss-ui { width: 70vw; }
+        #inventory-ui { width: 92%; height: 84%; padding: 14px; overflow: auto; box-sizing: border-box; }
+        .inv-content { flex-direction: column; gap: 10px; }
+        #items-list { border-left: 0; padding-left: 0; }
+        #note-ui { font-size: 0.9em; max-width: 70vw; bottom: 120px; padding: 12px; }
+        #arrow-container { top: 60px; right: 12px; }
+        #arrow { font-size: 3.5em; }
+        #ui-container { top: 10px; left: 10px; font-size: 0.75em; }
+        #death-screen { font-size: 1.6em; }
+        #cutscene { font-size: 1.4em; }
+    }
+    @media (max-width: 700px) and (orientation: portrait) {
+        .menu-container { flex-direction: column; }
+    }
     </style>
 </head>
 <body>
@@ -193,6 +218,7 @@
         <button onclick="location.reload()" style="padding: 15px 40px; cursor:pointer; background: #300; color: white; border: 2px solid red; font-family: 'Courier New';">SKÚSIŤ ZNOVU</button>
     </div>
 
+    <script src="../mobil.js"></script>
     <script type="importmap">
         {
             "imports": {
@@ -900,7 +926,35 @@ if (sticksCollected >= STICKS_TO_WIN && camera.position.distanceTo(campfire.posi
             if (hasWon) { fireLight.intensity = Math.random() * 200 + 100; }
             renderer.render(scene, camera);
         }
-        requestAnimationFrame(animate); 
+        requestAnimationFrame(animate);
+
+        // MOBILNÉ OVLÁDANIE (na mobile nie je uzamknutie myši, tak ho napodobníme)
+        if (window.Mobil && Mobil.zapnute) {
+            controls.lock = () => { if (controls.isLocked) return; controls.isLocked = true; controls.dispatchEvent({ type: 'lock' }); };
+            controls.unlock = () => { if (!controls.isLocked) return; controls.isLocked = false; controls.dispatchEvent({ type: 'unlock' }); };
+            const lookEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+            document.getElementById('inventory-ui').addEventListener('click', () => { if (inventoryOpen) Mobil.key('KeyJ'); });
+            document.querySelector('#inventory-ui h2').textContent = 'DENNÍK A INVENTÁR (ťukni pre zavretie)';
+            Mobil.init({
+                active: () => controls.isLocked && !inCutscene && !isGameOver,
+                landscape: true,
+                topAt: 'right',
+                look: (dx, dy) => {
+                    lookEuler.setFromQuaternion(camera.quaternion);
+                    lookEuler.y -= dx * 0.005;
+                    lookEuler.x = Math.max(-1.45, Math.min(1.45, lookEuler.x - dy * 0.005));
+                    camera.quaternion.setFromEuler(lookEuler);
+                },
+                buttons: [
+                    { t: 'Šprint', code: 'ShiftLeft', hold: true, big: true },
+                    { t: '🔦', code: 'KeyF' },
+                    { t: '🔋', code: 'KeyB' },
+                    { t: '🔥', code: 'KeyE', show: on => on && inventory.hasTorch },
+                    { t: '📓', code: 'KeyJ', top: true, show: on => on || inventoryOpen },
+                    { t: '⏸', top: true, fn: () => controls.unlock() }
+                ]
+            });
+        }
     </script>
 </body>
 </html>
